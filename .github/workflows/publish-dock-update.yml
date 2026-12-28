@@ -65,7 +65,7 @@ jobs:
           set -Eeuo pipefail
           tag="$tag_name"
           notes="$(cat <<'NOTES'
-          Automatically published from Isaacog12/zenova-os branch
+          Automatically published from Tifebot/zenova-os branch
           main. Zenova Update Manager verifies the GitHub Releases
           API SHA-256 digest before installing the package.
           NOTES

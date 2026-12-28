@@ -14,7 +14,7 @@ VERSION_ID="0.1"
 VERSION_CODENAME=trixie
 DEBIAN_CODENAME=trixie
 LOGO=zenova
-HOME_URL="https://github.com/Isaacog12/zenova-os"
+HOME_URL="https://github.com/Tifebot/zenova-os"
 OS
 ln -sf ../usr/lib/os-release /etc/os-release
 printf '%s\n' 'Zenova OS 0.1 \n \l' > /etc/issue

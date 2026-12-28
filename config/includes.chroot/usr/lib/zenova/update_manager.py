@@ -16,7 +16,7 @@ from gi.repository import GLib, Gtk
 
 from update_core import is_newer_version, verify_sha256
 
-OS_BASE = "https://github.com/Isaacog12/zenova-os/releases/download/zenova-os-update/"
+OS_BASE = "https://github.com/Tifebot/zenova-os/releases/download/zenova-os-update/"
 OS_KEY = "/usr/share/zenova/update-key.gpg"
 OS_ASSET = re.compile(r"zenova-system_([0-9][A-Za-z0-9.+~-]*)_all\.deb")
 

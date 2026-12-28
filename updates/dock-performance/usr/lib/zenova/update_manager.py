@@ -16,7 +16,7 @@ from gi.repository import GLib, Gtk
 
 from update_core import is_newer_version, verify_sha256
 
-ZENOVA_RELEASE_REPOS = ("Isaacog12/zenova-os", "Tifebot/zenova-os")
+ZENOVA_RELEASE_REPOS = ("Tifebot/zenova-os",)
 ZENOVA_COMPONENT_ASSET = re.compile(r"zenova-dock-performance_([0-9][A-Za-z0-9.+:~_-]*)_all\.deb")
 
 
