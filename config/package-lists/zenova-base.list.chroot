@@ -25,6 +25,7 @@ udisks2
 btrfs-progs
 cryptsetup
 cryptsetup-initramfs
+lvm2
 zram-tools
 firewalld
 apparmor
