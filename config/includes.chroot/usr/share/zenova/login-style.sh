@@ -44,6 +44,13 @@ CSS
 done
 [ -n "$overlays" ] || { echo "No theme stylesheet found; nothing changed." >&2; exit 1; }
 install -d -o "$user" -g "$(id -gn "$user")" "$home/.config" "$home/.config/systemd" "$home/.config/systemd/user" "$dir"
+# Zenova logo at the bottom of the login screen (GNOME places it there).
+greeter=/etc/gdm3/greeter.dconf-defaults
+logo="logo='/usr/share/pixmaps/zenova.png'"
+if [ -f /usr/share/pixmaps/zenova.png ] && [ -f "$greeter" ]; then
+  sed -i "s#^logo=''#$logo#" "$greeter"
+  grep -qxF "$logo" "$greeter" || printf '\n[org/gnome/login-screen]\n%s\n' "$logo" >> "$greeter"
+fi
 printf '[Service]\nEnvironment="G_RESOURCE_OVERLAYS=%s"\n' "$overlays" > "$dir/zenova.conf"
 chmod 644 "$dir/zenova.conf"
 echo "Applied. Restart to see the login screen."
