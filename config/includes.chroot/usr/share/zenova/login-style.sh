@@ -20,7 +20,7 @@ install -d -m755 "$out"
 wall=/usr/share/backgrounds/zenova.svg
 if [ -n "${1:-}" ]; then
   [ -f "$1" ] || { echo "Picture not found: $1" >&2; exit 1; }
-  ext=$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z')
+  ext=$(printf '%s' "${1##*.}" | tr '[:upper:]' '[:lower:]')
   case "$ext" in jpg|jpeg|png) ;; *) echo "Use a .jpg or .png picture." >&2; exit 1 ;; esac
   wall="$out/wallpaper.$ext"
   install -m644 "$1" "$wall"
