@@ -36,7 +36,7 @@ for res in $(gresource list "$theme" | grep -E '/gnome-shell(-dark|-light)?\.css
 .login-dialog .user-widget.vertical .user-icon { width: 112px; height: 112px; border-radius: 99px; }
 .login-dialog .user-widget.vertical .user-icon StIcon { icon-size: 112px; }
 .login-dialog .user-widget.vertical .user-widget-label { font-size: 17pt; font-weight: 400; color: #ffffff; }
-.login-dialog .login-dialog-prompt-entry { width: 15em; border-radius: 99px; padding: 10px 18px; border: none; box-shadow: none; color: #ffffff; background-color: rgba(255,255,255,0.32); }
+.login-dialog StEntry.login-dialog-prompt-entry { width: 15em; border-radius: 99px !important; padding: 10px 18px; border: none !important; box-shadow: none !important; color: #ffffff; background-color: rgba(255,255,255,0.32) !important; }
 CSS
   sed -i "s#@WALL@#$wall#" "$css"
   chmod 644 "$css"
