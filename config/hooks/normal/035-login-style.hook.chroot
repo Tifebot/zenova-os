@@ -1,4 +1,4 @@
 #!/bin/sh
-# Login screen style on by default for new installs. Undo: sudo sh /usr/share/zenova/login-style.sh undo
+# Apply the Zenova login screen style to every fresh install.
 set -eu
 sh /usr/share/zenova/login-style.sh
