@@ -1,0 +1,6 @@
+.zenova-lock .unlock-dialog-clock-date { font-size: 18pt; font-weight: 600; }
+.zenova-lock .unlock-dialog-clock-time { font-size: 92pt; font-weight: 700; }
+.zenova-lock .unlock-dialog-clock-hint { font-size: 10pt; }
+.zenova-lock .user-widget .user-icon { width: 64px; height: 64px; border-radius: 99px; }
+.zenova-lock .user-widget-label { font-size: 12pt; font-weight: 600; }
+.zenova-lock .login-dialog-prompt-entry { width: 14em; border-radius: 99px; padding: 6px 14px; }

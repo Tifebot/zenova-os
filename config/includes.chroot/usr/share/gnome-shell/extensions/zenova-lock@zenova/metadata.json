@@ -1,0 +1,7 @@
+{
+  "uuid": "zenova-lock@zenova",
+  "name": "Zenova Lock Screen",
+  "description": "Date and large clock at the top, password at the bottom, clear wallpaper until you unlock.",
+  "shell-version": ["48"],
+  "session-modes": ["user", "unlock-dialog"]
+}
