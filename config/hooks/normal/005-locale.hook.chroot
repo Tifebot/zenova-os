@@ -1,0 +1,6 @@
+#!/bin/sh
+# The installer sets LANG=en_US.UTF-8; without this GNOME Terminal cannot start.
+set -eu
+sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen
+printf 'LANG=en_US.UTF-8\n' > /etc/default/locale
