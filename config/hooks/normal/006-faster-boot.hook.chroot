@@ -1,0 +1,4 @@
+#!/bin/sh
+# e2scrub_reap is only for LVM scrubs; blueman's helper starts on demand over D-Bus.
+set -eu
+systemctl disable e2scrub_reap.service blueman-mechanism.service || true
