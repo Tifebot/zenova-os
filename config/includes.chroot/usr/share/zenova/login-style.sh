@@ -1,5 +1,6 @@
 #!/bin/sh
 # Zenova login screen style. Usage: sudo sh login-style.sh        (apply)
+#                                   sudo sh login-style.sh /path/photo.jpg  (own wallpaper)
 #                                   sudo sh login-style.sh undo   (remove)
 # Only adds CSS for the login screen's own user; system theme files are not modified.
 set -eu
@@ -16,6 +17,14 @@ fi
 theme=/usr/share/gnome-shell/gnome-shell-theme.gresource
 out=/var/lib/zenova-login
 install -d -m755 "$out"
+wall=/usr/share/backgrounds/zenova.svg
+if [ -n "${1:-}" ]; then
+  [ -f "$1" ] || { echo "Picture not found: $1" >&2; exit 1; }
+  ext=$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z')
+  case "$ext" in jpg|jpeg|png) ;; *) echo "Use a .jpg or .png picture." >&2; exit 1 ;; esac
+  wall="$out/wallpaper.$ext"
+  install -m644 "$1" "$wall"
+fi
 overlays=
 for res in $(gresource list "$theme" | grep -E '/gnome-shell(-dark|-light)?\.css$'); do
   css="$out/$(basename "$res")"
@@ -23,10 +32,13 @@ for res in $(gresource list "$theme" | grep -E '/gnome-shell(-dark|-light)?\.css
   cat >> "$css" <<'CSS'
 
 /* Zenova login screen */
-#lockDialogGroup { background: #101728 url("file:///usr/share/backgrounds/zenova.svg"); background-size: cover; }
-.login-dialog .user-icon { border-radius: 99px; }
-.login-dialog .login-dialog-prompt-entry { width: 14em; border-radius: 99px; padding: 6px 14px; }
+#lockDialogGroup { background: #101728 url("file://@WALL@"); background-size: cover; }
+.login-dialog .user-widget.vertical .user-icon { width: 112px; height: 112px; border-radius: 99px; }
+.login-dialog .user-widget.vertical .user-icon StIcon { icon-size: 112px; }
+.login-dialog .user-widget.vertical .user-widget-label { font-size: 17pt; font-weight: 400; color: #ffffff; }
+.login-dialog .login-dialog-prompt-entry { width: 15em; border-radius: 99px; padding: 10px 18px; border: none; box-shadow: none; color: #ffffff; background-color: rgba(255,255,255,0.32); }
 CSS
+  sed -i "s#@WALL@#$wall#" "$css"
   chmod 644 "$css"
   overlays="${overlays:+$overlays:}$res=$css"
 done

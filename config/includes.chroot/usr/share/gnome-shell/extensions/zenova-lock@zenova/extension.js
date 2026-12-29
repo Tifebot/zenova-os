@@ -40,7 +40,7 @@ export default class ZenovaLock extends Extension {
         const progress = this._dialog._adjustment.value;
         for (const widget of this._dialog._backgroundGroup) {
             widget.get_effect('blur')?.set({
-                radius: 80 * progress,
+                radius: 24 * progress,
                 brightness: 1 - 0.35 * progress,
             });
         }
