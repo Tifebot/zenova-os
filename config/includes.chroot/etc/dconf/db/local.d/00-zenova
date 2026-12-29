@@ -36,3 +36,7 @@ show-in-lock-screen=true
 
 [org/gnome/shell/extensions/blur-my-shell/lockscreen]
 blur=false
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/zenova.svg'
+picture-options='zoom'
