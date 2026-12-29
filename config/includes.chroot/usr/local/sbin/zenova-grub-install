@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 real_grub="${ZENOVA_GRUB_INSTALL_BIN:-/usr/sbin/grub-install}"
-real_efi="${ZENOVA_EFIBOOTMGR_BIN:-/usr/sbin/efibootmgr}"
+real_efi="${ZENOVA_EFIBOOTMGR_BIN:-$(command -v efibootmgr || echo /usr/bin/efibootmgr)}"
 [[ -x "$real_grub" ]] || { echo "Zenova installer: grub-install missing at $real_grub" >&2; exit 127; }
 
 args=("$@")
