@@ -20,7 +20,7 @@ ln -sf ../usr/lib/os-release /etc/os-release
 printf '%s\n' 'Zenova OS 0.1 \n \l' > /etc/issue
 echo 'Zenova OS 0.1' > /etc/issue.net
 : > /etc/motd
-install -Dm644 /usr/share/plymouth/themes/zenova/logo.png /usr/share/pixmaps/zenova.png
+install -Dm644 /usr/share/zenova/login-logo.png /usr/share/pixmaps/zenova.png
 if [ -f /etc/gdm3/greeter.dconf-defaults ] && ! grep -q zenova /etc/gdm3/greeter.dconf-defaults; then
   printf "\n[org/gnome/login-screen]\nlogo='/usr/share/pixmaps/zenova.png'\n" >> /etc/gdm3/greeter.dconf-defaults
 fi
