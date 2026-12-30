@@ -16,7 +16,7 @@ headerbar button.titlebutton image {
   opacity: 0;
 }
 headerbar button.titlebutton:hover image,
-headerbar button.titlebutton:focus-visible image {
+headerbar button.titlebutton:focus image {
   opacity: 1;
   color: rgba(0, 0, 0, 0.72);
 }
