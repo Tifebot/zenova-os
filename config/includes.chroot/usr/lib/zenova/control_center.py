@@ -48,7 +48,7 @@ progressbar trough { background: #e5e5ea; border-radius: 99px; min-height: 7px; 
 DARK_CSS = CSS + b"""
 window, .main-area, .content { background: #1c1c1e; color: #f5f5f7; }
 .navigation { background: #252528; border-right-color: #3a3a3c; }
-.nav-brand, .account-subtitle, .navigation-arrow, .topbar-hint, .page-subtitle, .muted, .detail-value { color: #a1a1a6; }
+.nav-brand, .account-subtitle, .navigation-arrow, .topbar-hint, .page-subtitle, .general-hero-subtitle, .card-label, .muted, .detail-value { color: #a1a1a6; }
 .account-card { color: #f5f5f7; }
 .account-card:hover, .nav-button:hover, .navigation-arrow:hover { background: #343438; color: #f5f5f7; }
 .account-card:checked { background: #17365e; border-color: #315985; color: #b7d7ff; }
