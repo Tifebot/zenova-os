@@ -13,6 +13,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 
 CSS = b"""
+* { font-family: "Inter"; }
 window { background: #f2f2f7; color: #1d1d1f; }
 .navigation { background: #e9e9ee; padding: 12px; border-right: 1px solid #d1d1d6; }
 .nav-brand { color: #55555b; font-size: 12px; font-weight: 700; padding: 2px 8px 8px; }
@@ -39,8 +40,31 @@ window { background: #f2f2f7; color: #1d1d1f; }
 .status-icon { border-radius: 7px; padding: 5px; color: #ffffff; background: #b25000; }
 section, .content separator { color: #d1d1d6; } scale trough { background: #e5e5ea; border-radius: 99px; min-height: 6px; } scale highlight { background: #0066cc; border-radius: 99px; }
 scale slider { background: #ffffff; border: 2px solid #0066cc; min-width: 16px; min-height: 16px; } switch:checked { background: #248a3d; }
-entry, searchentry { background: #ffffff; color: #1d1d1f; border: 1px solid #d1d1d6; border-radius: 8px; padding: 7px 9px; } scrolledwindow { background: transparent; }
+entry, searchentry { background: #ffffff; color: #1d1d1f; border: 1px solid #d1d1d6; border-radius: 8px; padding: 4px 8px; min-height: 30px; font-size: 12px; }
+.navigation searchentry { min-height: 30px; padding: 3px 8px; margin: 2px 4px 6px; } scrolledwindow { background: transparent; }
 progressbar trough { background: #e5e5ea; border-radius: 99px; min-height: 7px; } progressbar progress { background: #0066cc; border-radius: 99px; }
+
+DARK_CSS = CSS + b"""
+window, .main-area, .content { background: #1c1c1e; color: #f5f5f7; }
+.navigation { background: #252528; border-right-color: #3a3a3c; }
+.nav-brand, .account-subtitle, .navigation-arrow, .topbar-hint, .page-subtitle, .muted, .detail-value { color: #a1a1a6; }
+.account-card { color: #f5f5f7; }
+.account-card:hover, .nav-button:hover, .navigation-arrow:hover { background: #343438; color: #f5f5f7; }
+.account-card:checked { background: #17365e; border-color: #315985; color: #b7d7ff; }
+.nav-button { color: #f5f5f7; }
+.nav-section { color: #929298; }
+.topbar { background: #1c1c1e; border-bottom-color: #3a3a3c; }
+.topbar-title, .page-title, .detail-label, .metric, .general-hero-title { color: #f5f5f7; }
+.panel, .general-hero, .detail-row { background: #2c2c2e; border-color: #3a3a3c; }
+.general-hero-icon { background: #17365e; color: #b7d7ff; }
+entry, searchentry { background: #2c2c2e; color: #f5f5f7; border-color: #48484a; }
+scale trough, progressbar trough { background: #3a3a3c; }
+scale slider { background: #2c2c2e; }
+section, .content separator { color: #3a3a3c; }
+"""
+
+
+def read_mem_gib() -> str:
 """;
 
 
@@ -128,15 +152,40 @@ class ControlCenter(Gtk.Application):
         self.window = None
         self.stack = None
 
+    def apply_color_scheme(self, display=None):
+        if display is None:
+            display = Gdk.Display.get_default()
+        dark = False
+        if self.interface_settings is not None:
+            try:
+                dark = self.interface_settings.get_string("color-scheme") == "prefer-dark"
+            except GLib.Error:
+                pass
+        css = DARK_CSS if dark else CSS
+        self.css_provider.load_from_data(
+            css + b" .navigation .nav-button { min-height: 24px; padding: 3px 8px; margin: 0; } "
+        )
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
+    def on_color_scheme_changed(self, _settings, _key):
+        self.apply_color_scheme()
+
     def do_activate(self):
         if self.window:
             self.window.present()
             return
         display = Gdk.Display.get_default()
-        provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + b" .navigation .nav-button { min-height: 24px; padding: 3px 8px; margin: 0; } ")
-        if display:
-            Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.css_provider = Gtk.CssProvider()
+        self.interface_settings = None
+        try:
+            self.interface_settings = Gio.Settings.new("org.gnome.desktop.interface")
+            self.interface_settings.connect("changed::color-scheme", self.on_color_scheme_changed)
+        except (GLib.Error, TypeError):
+            self.interface_settings = None
+        self.apply_color_scheme(display)
 
         self.window = Gtk.ApplicationWindow(application=self, title="Zenova Settings")
         self.window.set_default_size(960, 640)
