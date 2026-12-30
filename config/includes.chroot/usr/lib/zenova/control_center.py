@@ -73,23 +73,21 @@ def google_accounts() -> list[str]:
         manager = Gio.DBusProxy.new_for_bus_sync(
             Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
             "org.gnome.OnlineAccounts", "/org/gnome/OnlineAccounts",
-            "org.gnome.OnlineAccounts.Manager", None,
+            "org.freedesktop.DBus.ObjectManager", None,
         )
         result = manager.call_sync(
-            "GetAccounts", None, Gio.DBusCallFlags.NONE, 3000, None,
+            "GetManagedObjects", None, Gio.DBusCallFlags.NONE, 3000, None,
         )
-        paths = result.unpack()[0]
+        objects = result.unpack()[0]
         identities = []
-        for path in paths:
-            account = Gio.DBusProxy.new_for_bus_sync(
-                Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
-                "org.gnome.OnlineAccounts", path,
-                "org.gnome.OnlineAccounts.Account", None,
-            )
+        for interfaces in objects.values():
+            properties = interfaces.get("org.gnome.OnlineAccounts.Account")
+            if not properties:
+                continue
 
             def prop(name):
-                value = account.get_cached_property(name)
-                return value.unpack() if value is not None else ""
+                value = properties.get(name, "")
+                return value.unpack() if isinstance(value, GLib.Variant) else value
 
             provider = str(prop("ProviderType") or prop("ProviderName")).lower()
             if "google" not in provider:
