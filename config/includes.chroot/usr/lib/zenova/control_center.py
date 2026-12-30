@@ -334,12 +334,7 @@ class ControlCenter(Gtk.Application):
         if name == "battery":
             return self.external_settings_page(title, "Review power status and available power options.", "power")
         if name == "general":
-            return self.info_page(title, "General information about this Zenova installation.", [
-                ("Operating system", os_name()),
-                ("Kernel", platform.release()),
-                ("Architecture", platform.machine()),
-                ("Memory", read_mem_gib()),
-            ])
+            return self.general_page()
         if name == "accessibility":
             return self.external_settings_page(title, "Configure the accessibility features built into Zenova.", "universal-access")
         if name == "appearance":
@@ -498,6 +493,115 @@ class ControlCenter(Gtk.Application):
         box = self.page(title, description)
         for key, value in rows:
             box.append(self.card(key, value))
+        return box
+
+
+    def general_page(self):
+        """Read-only system overview following the Zenova Stitch reference."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.add_css_class("content")
+
+        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        hero.add_css_class("general-hero")
+        glyph = Gtk.Image.new_from_icon_name("computer-symbolic")
+        glyph.set_pixel_size(30)
+        glyph.add_css_class("general-hero-icon")
+        hero.append(glyph)
+        hero_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        hero_text.set_valign(Gtk.Align.CENTER)
+        hero_title = Gtk.Label(label="Zenova OS")
+        hero_title.add_css_class("general-hero-title")
+        hero_title.set_xalign(0)
+        hero_text.append(hero_title)
+        hero_subtitle = Gtk.Label(label=os_name() + " · Manage system configuration, Debian packages, storage and startup behavior.")
+        hero_subtitle.add_css_class("general-hero-subtitle")
+        hero_subtitle.set_xalign(0)
+        hero_subtitle.set_wrap(True)
+        hero_text.append(hero_subtitle)
+        hero.append(hero_text)
+        box.append(hero)
+
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        details.add_css_class("panel")
+        rows = [("Hostname", platform.node() or "Not available"),
+                ("Linux Kernel", platform.release()),
+                ("Processor & Memory", (platform.processor() or platform.machine()) + " · " + read_mem_gib())]
+        for key, value in rows:
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            line.add_css_class("detail-row")
+            label = Gtk.Label(label=key, xalign=0)
+            label.add_css_class("detail-label")
+            label.set_hexpand(True)
+            value_label = Gtk.Label(label=value, xalign=1)
+            value_label.add_css_class("detail-value")
+            value_label.set_selectable(True)
+            line.append(label)
+            line.append(value_label)
+            details.append(line)
+        box.append(details)
+
+        usage = shutil.disk_usage("/")
+        fraction = (usage.total - usage.free) / usage.total if usage.total else 0
+        storage = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        storage.add_css_class("panel")
+        storage_head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        storage_icon = Gtk.Image.new_from_icon_name("drive-harddisk-symbolic")
+        storage_icon.add_css_class("status-icon")
+        storage_head.append(storage_icon)
+        storage_title = Gtk.Label(label="Storage", xalign=0)
+        storage_title.add_css_class("detail-label")
+        storage_title.set_hexpand(True)
+        storage_value = Gtk.Label(label=f"{usage.free / 1024**3:.1f} GB free of {usage.total / 1024**3:.1f} GB")
+        storage_value.add_css_class("detail-value")
+        storage_head.append(storage_title)
+        storage_head.append(storage_value)
+        storage.append(storage_head)
+        progress = Gtk.ProgressBar()
+        progress.set_fraction(fraction)
+        storage.append(progress)
+        box.append(storage)
+
+        update = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        update.add_css_class("panel")
+        update_icon = Gtk.Image.new_from_icon_name("software-update-available-symbolic")
+        update_icon.add_css_class("status-icon")
+        update.append(update_icon)
+        update_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        update_labels.set_hexpand(True)
+        update_name = Gtk.Label(label="Software Update", xalign=0)
+        update_name.add_css_class("detail-label")
+        update_desc = Gtk.Label(label="Check Zenova and APT package updates.", xalign=0)
+        update_desc.add_css_class("detail-value")
+        update_labels.append(update_name)
+        update_labels.append(update_desc)
+        update.append(update_labels)
+        update_button = Gtk.Button(label="Open")
+        update_button.add_css_class("action")
+        update_button.connect("clicked", lambda _button: self.nav_buttons["software-update"].set_active(True))
+        update.append(update_button)
+        box.append(update)
+
+        startup = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        startup.add_css_class("panel")
+        startup_icon = Gtk.Image.new_from_icon_name("system-run-symbolic")
+        startup_icon.add_css_class("status-icon")
+        startup.append(startup_icon)
+        startup_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        startup_labels.set_hexpand(True)
+        startup_name = Gtk.Label(label="Login Items & Daemons", xalign=0)
+        startup_name.add_css_class("detail-label")
+        try:
+            result = subprocess.run(["systemctl", "--user", "list-units", "--type=service", "--state=running", "--no-legend"], capture_output=True, text=True, timeout=3, check=False)
+            active = len([line for line in result.stdout.splitlines() if line.strip()])
+            startup_text = f"{active} user services currently active"
+        except (OSError, subprocess.TimeoutExpired):
+            startup_text = "User service status is unavailable"
+        startup_desc = Gtk.Label(label=startup_text, xalign=0)
+        startup_desc.add_css_class("detail-value")
+        startup_labels.append(startup_name)
+        startup_labels.append(startup_desc)
+        startup.append(startup_labels)
+        box.append(startup)
         return box
 
     def appearance_page(self):
