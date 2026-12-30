@@ -29,8 +29,8 @@ export class MenuBar {
 
         this._logo = this._add('logo', new St.Icon({gicon: Gio.icon_new_for_string(`${path}/logo-symbolic.svg`),
             style_class: 'system-status-icon zc-logo'}), [
-            ['About This Computer', launch('org.gnome.Settings.desktop')], null,
-            ['System Settings…', launch('org.gnome.Settings.desktop')],
+            ['About This Computer', launch('zenova-control-center.desktop')], null,
+            ['System Settings…', launch('zenova-control-center.desktop')],
             ['App Store…', launch('org.gnome.Software.desktop')], null,
             ['Force Quit App', win(w => w.kill())], null,
             ['Sleep', () => actions.activateSuspend()],

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gio, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 
 CSS = b"""
@@ -94,6 +94,7 @@ def launch(command: list[str]) -> None:
         pass
 
 
+import settings_pages
 from update_manager import ZenovaUpdater
 
 
@@ -109,18 +110,17 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS)
+        provider.load_from_data(CSS + b" .navigation .nav-button { min-height: 24px; padding: 3px 8px; margin: 0; } ")
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.window = Gtk.ApplicationWindow(application=self, title="Zenova Settings")
-        self.window.set_default_size(1120, 760)
-        self.window.set_size_request(760, 560)
-        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.window.set_default_size(960, 640)
+        self.window.set_size_request(640, 480)
 
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         nav.add_css_class("navigation")
-        nav.set_size_request(250, -1)
+        nav.set_size_request(170, -1)
 
         # Search is deliberately the first sidebar item, followed by the account card.
         self.nav_search = Gtk.SearchEntry()
@@ -232,6 +232,7 @@ class ControlCenter(Gtk.Application):
             label = Gtk.Label(label=title)
             label.set_xalign(0)
             label.set_hexpand(True)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
             row.append(label)
             button.set_child(row)
             button.connect("toggled", self.on_nav, name)
@@ -267,8 +268,15 @@ class ControlCenter(Gtk.Application):
         main.append(topbar)
         main.append(self.stack)
 
-        shell.append(nav)
-        shell.append(main)
+        # Drag the divider to resize the sidebar; the width is remembered.
+        shell = Gtk.Paned(start_child=nav, end_child=main, shrink_start_child=False,
+                          shrink_end_child=False, resize_start_child=False)
+        saved = Path(GLib.get_user_config_dir()) / "zenova-settings-sidebar"
+        try:
+            shell.set_position(int(saved.read_text()))
+        except (OSError, ValueError):
+            shell.set_position(210)
+        shell.connect("notify::position", lambda paned, _p: saved.write_text(str(paned.get_position())))
         self.window.set_child(shell)
         self.navigation_history = ["google-account"]
         self.navigation_history_index = 0
@@ -311,6 +319,10 @@ class ControlCenter(Gtk.Application):
             self._history_navigation = False
 
     def build_settings_page(self, name, title):
+        if name in settings_pages.PAGES:
+            box = self.page(title)
+            settings_pages.PAGES[name](self, box)
+            return box
         if name == "wifi":
             return self.external_settings_page(title, "Join a wireless network and manage saved Wi-Fi connections.", "wifi")
         if name == "bluetooth":
@@ -370,8 +382,8 @@ class ControlCenter(Gtk.Application):
 
     def external_settings_page(self, title, description, panel):
         box = self.page(title, description)
-        box.append(self.card("System settings", f"{title} is managed by Zenova."))
-        box.append(self.action_button(f"Open {title} Settings", ["gnome-control-center", panel]))
+        box.append(self.card("Not in Zenova Settings yet", "For now this opens the system panel."))
+        box.append(self.action_button("Open system panel", ["gnome-control-center", panel]))
         return box
 
     def unavailable_settings_page(self, title):

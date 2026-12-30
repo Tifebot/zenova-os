@@ -245,7 +245,7 @@ export default class ZenovaControl extends Extension {
         const end = name === 'Sound' ? 'audio-headphones-symbolic' : 'display-brightness-symbolic';
         const side = new St.Button({style_class: 'zc-media', can_focus: true, accessible_name: `${name} settings`,
             child: new St.Icon({icon_name: end, style_class: 'zc-small'})});
-        side.connect('clicked', () => !this._editing && this._launch('org.gnome.Settings.desktop', 'Settings'));
+        side.connect('clicked', () => !this._editing && this._launch('zenova-control-center.desktop', 'Settings'));
         row.add_child(side);
         card.add_child(row);
         const source = find()?.slider;
