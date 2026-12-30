@@ -1,0 +1,6 @@
+{
+  "uuid": "zenova-control@zenova",
+  "name": "Zenova Control Center",
+  "description": "Card layout for Quick Settings with Display and Sound sliders below the tiles.",
+  "shell-version": ["48"]
+}
