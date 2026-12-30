@@ -26,6 +26,8 @@ btrfs-progs
 cryptsetup
 cryptsetup-initramfs
 lvm2
+cups
+cups-client
 zram-tools
 firewalld
 apparmor

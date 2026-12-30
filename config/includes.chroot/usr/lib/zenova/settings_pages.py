@@ -1,4 +1,6 @@
 """Native Zenova Settings pages. Controls act through gsettings, nmcli, bluetoothctl and wpctl."""
+import os
+
 from gi.repository import Gio, GLib, Gtk
 
 SCHEMA = "org.gnome."
@@ -244,6 +246,167 @@ def wallpaper(app, box):
     box.append(button("Choose your own picture…", choose))
 
 
+def report(status):
+    return lambda ok, out: status.set_text("Done." if ok else out.strip()[-250:])
+
+
+def lines(box):
+    status = Gtk.Label(xalign=0, wrap=True, selectable=True)
+    listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.append(status)
+    box.append(listing)
+    return status, listing
+
+
+def network(app, box):
+    """Wired and VPN connections."""
+    status, listing = lines(box)
+
+    def show(ok, out):
+        clear(listing)
+        for line in out.splitlines():
+            name, _, rest = line.replace("\\:", "\0").partition(":")
+            kind, _, device = rest.partition(":")
+            name = name.replace("\0", ":")
+            if kind in ("loopback", "bridge", "802-11-wireless"):
+                continue
+            control = Gtk.Switch(active=bool(device))
+            control.connect("state-set", lambda _w, on, name=name: run(
+                ["nmcli", "con", "up" if on else "down", "id", name], report(status)))
+            label = "VPN" if kind in ("vpn", "wireguard") else "Wired" if "ethernet" in kind else kind
+            row(listing, f"{name}  ({label})", control)
+
+    def load(*_):
+        run(["nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "con", "show"], show)
+
+    def add_vpn():
+        def chosen(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            kind = "wireguard" if path.endswith(".conf") else "openvpn"
+            run(["nmcli", "con", "import", "type", kind, "file", path], lambda ok, out: (
+                report(status)(ok, out), load()))
+        Gtk.FileDialog(title="Choose a .ovpn or WireGuard .conf file").open(app.window, None, chosen)
+
+    box.append(button("Import VPN file…", add_vpn))
+    load()
+
+
+def users(app, box):
+    status = Gtk.Label(xalign=0, wrap=True)
+    fields = [Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=text)
+              for text in ("Current password", "New password", "New password again")]
+    for field in fields:
+        box.append(field)
+
+    def change():
+        old, new, again = (f.get_text() for f in fields)
+        if not old or not new or new != again:
+            status.set_text("Fill in all three; the new passwords must match.")
+            return
+        # Sent over stdin, never on the command line.
+        run(["passwd"], report(status), f"{old}\n{new}\n{again}\n")
+        for field in fields:
+            field.set_text("")
+
+    def picture():
+        def chosen(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            user = f"/org/freedesktop/Accounts/User{os.getuid()}"
+            run(["gdbus", "call", "--system", "-d", "org.freedesktop.Accounts", "-o", user,
+                 "-m", "org.freedesktop.Accounts.User.SetIconFile", path], report(status))
+        Gtk.FileDialog(title="Choose your picture").open(app.window, None, chosen)
+
+    box.append(button("Change password", change))
+    box.append(button("Change profile picture…", picture))
+    box.append(status)
+
+
+def printers(app, box):
+    status, listing = lines(box)
+
+    def show(ok, out):
+        clear(listing)
+        if not ok and "No such file" in out:
+            status.set_text("Printing is not installed. In Terminal run: sudo apt install cups cups-client")
+            return
+        names = out.split() if ok else []
+        if not names:
+            status.set_text("No printers found. Connect a USB or network printer, then refresh.")
+        for name in names:
+            row(listing, name, button("Make default", lambda name=name: run(["lpoptions", "-d", name], report(status))))
+
+    def load():
+        status.set_text("")
+        run(["lpstat", "-e"], show)
+
+    box.append(button("Refresh", load))
+    load()
+
+
+def display_state():
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+    def call(method, args=None):
+        return bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+                             "org.gnome.Mutter.DisplayConfig", method, args, None, 0, 5000, None)
+    return call, call("GetCurrentState").unpack()
+
+
+def resolution(app, box):
+    """Resolution for a single screen, undone after 15 seconds unless kept."""
+    try:
+        _, (_, monitors, logical, _) = display_state()
+    except GLib.Error:
+        return
+    if len(monitors) != 1 or len(logical) != 1:
+        box.append(Gtk.Label(label="Resolution can be changed with one screen connected.", xalign=0))
+        return
+    modes = monitors[0][1]
+    current = next((m for m in modes if m[6].get("is-current")), modes[0])
+    choices = sorted({(m[1], m[2]): m for m in sorted(modes, key=lambda m: m[3])}.values(),
+                     key=lambda m: m[1] * m[2], reverse=True)
+    picker = Gtk.DropDown.new_from_strings([f"{m[1]} × {m[2]}" for m in choices])
+
+    def apply(mode_id):
+        call, (serial, mons, logic, _) = display_state()
+        x, y, _scale, transform, primary = logic[0][:5]
+        screen = (x, y, 1.0, transform, primary, [(mons[0][0][0], mode_id, {})])
+        call("ApplyMonitorsConfig", GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", (serial, 1, [screen], {})))
+
+    def change():
+        chosen = choices[picker.get_selected()]
+        apply(chosen[0])
+        dialog = Gtk.AlertDialog(message="Keep this resolution?", detail="It reverts in 15 seconds.",
+                                 buttons=["Revert", "Keep"], cancel_button=0)
+        cancel = Gio.Cancellable()
+        timer = GLib.timeout_add_seconds(15, lambda: cancel.cancel() or False)
+
+        def answered(source, result):
+            try:
+                keep = source.choose_finish(result) == 1
+            except GLib.Error:
+                keep = False
+            if not cancel.is_cancelled():
+                GLib.source_remove(timer)
+            if not keep:
+                apply(current[0])
+        dialog.choose(app.window, cancel, answered)
+
+    row(box, "Resolution", picker)
+    box.append(button("Apply resolution", change))
+
+
+def screens(app, box):
+    displays(app, box)
+    resolution(app, box)
+
+
 def switches(*items, numbers=()):
     def build(app, box):
         for item in items:
@@ -254,7 +417,7 @@ def switches(*items, numbers=()):
 
 
 PAGES = {
-    "wifi": wifi, "network": wifi, "bluetooth": bluetooth, "sound": sound, "displays": displays,
+    "wifi": wifi, "network": network, "users-groups": users, "printers-scanners": printers, "bluetooth": bluetooth, "sound": sound, "displays": screens,
     "battery": battery, "wallpaper": wallpaper,
     "accessibility": switches(("Large pointer animations", "desktop.interface", "enable-animations"),
                               ("Screen reader", "desktop.a11y.applications", "screen-reader-enabled"),
