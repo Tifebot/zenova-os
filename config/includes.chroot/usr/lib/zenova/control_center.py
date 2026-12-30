@@ -161,14 +161,21 @@ class ControlCenter(Gtk.Application):
                 dark = self.interface_settings.get_string("color-scheme") == "prefer-dark"
             except GLib.Error:
                 pass
+        if not dark:
+            try:
+                gtk_settings = Gtk.Settings.get_default()
+                dark = bool(gtk_settings.get_property("gtk-application-prefer-dark-theme")) if gtk_settings else False
+            except (GLib.Error, TypeError):
+                pass
         css = DARK_CSS if dark else CSS
         self.css_provider.load_from_data(
             css + b" .navigation .nav-button { min-height: 24px; padding: 3px 8px; margin: 0; } "
         )
-        if display:
+        if display and not self._css_provider_registered:
             Gtk.StyleContext.add_provider_for_display(
                 display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
+            self._css_provider_registered = True
 
     def on_color_scheme_changed(self, _settings, _key):
         self.apply_color_scheme()
@@ -179,6 +186,7 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         self.css_provider = Gtk.CssProvider()
+        self._css_provider_registered = False
         self.interface_settings = None
         try:
             self.interface_settings = Gio.Settings.new("org.gnome.desktop.interface")
