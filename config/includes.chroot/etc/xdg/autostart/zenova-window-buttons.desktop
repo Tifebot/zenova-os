@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova window buttons
+Exec=sh /usr/share/zenova/window-buttons.sh
+NoDisplay=true
+OnlyShowIn=GNOME;

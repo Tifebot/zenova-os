@@ -6,7 +6,7 @@ for p in usr/lib/zenova usr/share/zenova usr/share/plymouth/themes/zenova usr/lo
   usr/local/bin/zenova-wallpaper usr/share/applications/zenova-control-center.desktop \
   usr/share/applications/zenova-update-manager.desktop etc/default/grub.d/20-zenova-splash.cfg usr/share/gnome-shell/extensions/zenova-lock@zenova usr/share/gnome-shell/extensions/zenova-control@zenova \
   usr/share/backgrounds/zenova.svg etc/dconf/db/local.d/00-zenova \
-  usr/share/applications/org.zenova.Files.desktop etc/xdg/mimeapps.list usr/bin/zenova-files; do
+  usr/share/applications/org.zenova.Files.desktop etc/xdg/mimeapps.list etc/xdg/autostart/zenova-window-buttons.desktop usr/bin/zenova-files; do
   [ "$p" != usr/bin/zenova-files ] || [ -e "$root/$p" ] || continue
   mkdir -p "$w/$(dirname $p)"; cp -a "$root/$p" "$w/$p"
 done

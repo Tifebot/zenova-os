@@ -1,6 +1,16 @@
 //! Zenova Files: a small Finder-style file manager. Drives, USB sticks and phones come from GIO/gvfs.
 use gtk::{gdk, gio, glib, pango, prelude::*};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::{Cell, RefCell}, rc::Rc, sync::{atomic::{AtomicU64, Ordering}, Arc}};
+
+fn tree_size(file: &gio::File) -> u64 {
+    let (none, links) = (gio::Cancellable::NONE, gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS);
+    let Ok(info) = file.query_info("standard::type,standard::size", links, none) else { return 0 };
+    if info.file_type() != gio::FileType::Directory {
+        return info.size().max(0) as u64;
+    }
+    let Ok(children) = file.enumerate_children("standard::name", links, none) else { return 0 };
+    children.flatten().map(|c| tree_size(&file.child(c.name()))).sum()
+}
 
 const ATTRS: &str = "standard::*";
 
@@ -13,7 +23,10 @@ struct App {
     search: gtk::SearchEntry,
     path: gtk::Label,
     volumes: gio::VolumeMonitor,
-    hidden: std::cell::Cell<bool>,
+    hidden: Cell<bool>,
+    list: Cell<bool>,
+    progress: gtk::ProgressBar,
+    jobs: Cell<u32>,
     back: RefCell<Vec<gio::File>>,
     forward: RefCell<Vec<gio::File>>,
     clipboard: RefCell<(Vec<gio::File>, bool)>,
@@ -38,16 +51,19 @@ fn free_name(folder: &gio::File, name: &str) -> gio::File {
     target
 }
 
-fn copy_tree(from: &gio::File, to: &gio::File) -> Result<(), glib::Error> {
+fn copy_tree(from: &gio::File, to: &gio::File, done: &AtomicU64) -> Result<(), glib::Error> {
     let none = gio::Cancellable::NONE;
     let links = gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS;
     if from.query_file_type(links, none) != gio::FileType::Directory {
-        return from.copy(to, gio::FileCopyFlags::NOFOLLOW_SYMLINKS, none, None);
+        let size = tree_size(from);
+        from.copy(to, gio::FileCopyFlags::NOFOLLOW_SYMLINKS, none, None)?;
+        done.fetch_add(size, Ordering::Relaxed);
+        return Ok(());
     }
     to.make_directory(none)?;
     for info in from.enumerate_children("standard::name", links, none)? {
         let name = info?.name();
-        copy_tree(&from.child(&name), &to.child(&name))?;
+        copy_tree(&from.child(&name), &to.child(&name), done)?;
     }
     Ok(())
 }
@@ -101,33 +117,56 @@ impl App {
 
     fn paste(self: &Rc<Self>) {
         let (files, cut) = self.clipboard.borrow().clone();
-        let folder = self.here();
+        self.transfer(files, self.here(), cut);
+        if cut {
+            self.clipboard.borrow_mut().0.clear();
+        }
+    }
+
+    fn transfer(self: &Rc<Self>, files: Vec<gio::File>, folder: gio::File, cut: bool) {
         for from in files {
             let Some(name) = from.basename() else { continue };
             if folder.equal(&from) || folder.has_prefix(&from) {
-                self.error("A folder can’t be pasted into itself.");
+                self.error("A folder can’t be put into itself.");
+                continue;
+            }
+            if cut && from.parent().is_some_and(|p| p.equal(&folder)) {
                 continue;
             }
             let to = free_name(&folder, &name.to_string_lossy());
-            if cut {
-                if let Err(e) = from.move_(&to, gio::FileCopyFlags::NONE, gio::Cancellable::NONE, None) {
-                    self.error(e.message());
-                }
-                continue;
-            }
-            // Copies run off the UI thread so large folders don't freeze the window.
+            // Runs off the UI thread; the bar shows bytes copied and stays until the work is done.
             let (from_uri, to_uri, app) = (from.uri(), to.uri(), self.clone());
+            let (done, total) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
+            let (d, t) = (done.clone(), total.clone());
+            self.jobs.set(self.jobs.get() + 1);
+            self.progress.set_visible(true);
+            self.progress.set_text(Some(if cut { "Moving…" } else { "Copying…" }));
+            let bar = self.progress.clone();
+            let timer = glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+                let all = total.load(Ordering::Relaxed);
+                if all > 0 {
+                    bar.set_fraction(done.load(Ordering::Relaxed) as f64 / all as f64);
+                }
+                glib::ControlFlow::Continue
+            });
             glib::spawn_future_local(async move {
                 let job = gio::spawn_blocking(move || {
-                    copy_tree(&gio::File::for_uri(&from_uri), &gio::File::for_uri(&to_uri))
+                    let (from, to) = (gio::File::for_uri(&from_uri), gio::File::for_uri(&to_uri));
+                    let none = gio::Cancellable::NONE;
+                    // A rename is instant; across drives, moving a folder needs a copy we don't delete for you.
+                    if cut {
+                        return from.move_(&to, gio::FileCopyFlags::NOFOLLOW_SYMLINKS, none, None);
+                    }
+                    t.store(tree_size(&from), Ordering::Relaxed);
+                    copy_tree(&from, &to, &d)
                 });
                 if let Ok(Err(e)) = job.await {
                     app.error(e.message());
                 }
+                timer.remove();
+                app.jobs.set(app.jobs.get() - 1);
+                app.progress.set_visible(app.jobs.get() > 0);
             });
-        }
-        if cut {
-            self.clipboard.borrow_mut().0.clear();
         }
     }
 
@@ -324,19 +363,50 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
     let shown = gtk::FilterListModel::new(Some(sorted), Some(filter.clone()));
     let selection = gtk::MultiSelection::new(Some(shown));
 
+    let slot: Rc<RefCell<Option<Rc<App>>>> = Default::default();
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
+    let shared = slot.clone();
+    factory.connect_setup(move |_, item| {
         let cell = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).width_request(96).build();
         cell.append(&gtk::Image::builder().pixel_size(56).build());
         cell.append(&gtk::Label::builder().wrap(true).wrap_mode(pango::WrapMode::WordChar).lines(2)
             .ellipsize(pango::EllipsizeMode::Middle).max_width_chars(14).justify(gtk::Justification::Center).build());
-        item.downcast_ref::<gtk::ListItem>().unwrap().set_child(Some(&cell));
+        let item = item.downcast_ref::<gtk::ListItem>().unwrap();
+        item.set_child(Some(&cell));
+
+        let drag = gtk::DragSource::builder().actions(gdk::DragAction::MOVE | gdk::DragAction::COPY).build();
+        let (li, app) = (item.clone(), shared.clone());
+        drag.connect_prepare(move |_, _, _| {
+            let app = app.borrow().clone()?;
+            if !app.selection.is_selected(li.position()) {
+                app.selection.select_item(li.position(), true);
+            }
+            let files: Vec<gio::File> = app.selected().iter().filter_map(file_of).collect();
+            Some(gdk::ContentProvider::for_value(&gdk::FileList::from_array(&files).to_value()))
+        });
+        cell.add_controller(drag);
+
+        let drop = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::MOVE | gdk::DragAction::COPY);
+        let (li, app) = (item.clone(), shared.clone());
+        drop.connect_drop(move |_, value, _, _| {
+            let Some(app) = app.borrow().clone() else { return false };
+            let folder = li.item().and_downcast::<gio::FileInfo>()
+                .filter(|i| i.file_type() == gio::FileType::Directory).and_then(|i| file_of(&i));
+            let (Some(folder), Ok(files)) = (folder, value.get::<gdk::FileList>()) else { return false };
+            app.transfer(files.files(), folder, true);
+            true
+        });
+        cell.add_controller(drop);
     });
-    factory.connect_bind(|_, item| {
+    let shared = slot.clone();
+    factory.connect_bind(move |_, item| {
         let item = item.downcast_ref::<gtk::ListItem>().unwrap();
         let info = item.item().and_downcast::<gio::FileInfo>().unwrap();
         let cell = item.child().and_downcast::<gtk::Box>().unwrap();
         let image = cell.first_child().and_downcast::<gtk::Image>().unwrap();
+        let list = shared.borrow().as_ref().is_some_and(|a| a.list.get());
+        cell.set_orientation(if list { gtk::Orientation::Horizontal } else { gtk::Orientation::Vertical });
+        image.set_pixel_size(if list { 24 } else { 56 });
         match info.icon() {
             Some(icon) => image.set_from_gicon(&icon),
             None => image.set_icon_name(Some("text-x-generic")),
@@ -358,9 +428,13 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
     header.pack_start(&back);
     header.pack_start(&forward);
     header.pack_end(&search);
+    let view = gtk::ToggleButton::builder().icon_name("view-list-symbolic").tooltip_text("List view").build();
+    header.pack_end(&view);
 
     let main = gtk::Box::new(gtk::Orientation::Vertical, 0);
     main.append(&gtk::ScrolledWindow::builder().child(&grid).vexpand(true).build());
+    let progress = gtk::ProgressBar::builder().show_text(true).visible(false).build();
+    main.append(&progress);
     main.append(&path);
     let side = gtk::ScrolledWindow::builder().child(&places).hscrollbar_policy(gtk::PolicyType::Never).build();
     let split = gtk::Paned::builder().start_child(&side).end_child(&main).position(190)
@@ -376,8 +450,79 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 
     let app = Rc::new(App { window, dir, filter, selection, places, search, path,
-        volumes: gio::VolumeMonitor::get(), hidden: Default::default(), back: Default::default(),
+        volumes: gio::VolumeMonitor::get(), hidden: Default::default(), list: Default::default(), progress, jobs: Default::default(), back: Default::default(),
         forward: Default::default(), clipboard: Default::default() });
+
+    *slot.borrow_mut() = Some(app.clone());
+    let (a, g) = (app.clone(), grid.clone());
+    view.connect_toggled(move |b| {
+        a.list.set(b.is_active());
+        g.set_max_columns(if b.is_active() { 1 } else { 12 });
+        a.filter.changed(gtk::FilterChange::Different);
+        let factory = g.factory();
+        g.set_factory(gtk::ListItemFactory::NONE);
+        g.set_factory(factory.as_ref());
+    });
+
+    // Right-click menu: each entry reuses the keyboard shortcut's code.
+    let menu = gio::Menu::new();
+    let actions = gio::SimpleActionGroup::new();
+    for (id, label, key, ctrl) in [("open", "Open", gdk::Key::Return, false),
+        ("look", "Quick Look", gdk::Key::space, false), ("copy", "Copy", gdk::Key::c, true),
+        ("cut", "Cut", gdk::Key::x, true), ("paste", "Paste", gdk::Key::v, true),
+        ("rename", "Rename…", gdk::Key::F2, false), ("new", "New Folder…", gdk::Key::n, true),
+        ("bin", "Move to Bin", gdk::Key::Delete, false)] {
+        menu.append(Some(label), Some(&format!("file.{id}")));
+        let action = gio::SimpleAction::new(id, None);
+        let a = app.clone();
+        action.connect_activate(move |_, _| {
+            if key == gdk::Key::Return {
+                if let Some(info) = a.selected().first() {
+                    a.open(info);
+                }
+            } else {
+                a.key(key, ctrl, false);
+            }
+        });
+        actions.add_action(&action);
+    }
+    app.window.insert_action_group("file", Some(&actions));
+    let popup = gtk::PopoverMenu::from_model(Some(&menu));
+    popup.set_parent(&main);
+    popup.set_has_arrow(false);
+    let click = gtk::GestureClick::builder().button(3).propagation_phase(gtk::PropagationPhase::Capture).build();
+    let (a, g, m) = (app.clone(), grid.clone(), main.clone());
+    click.connect_pressed(move |gesture, _, x, y| {
+        // Select the item under the pointer first, as Finder does.
+        let mut hit = g.pick(x, y, gtk::PickFlags::DEFAULT);
+        while let Some(widget) = hit {
+            if widget.parent().as_ref() == Some(g.upcast_ref()) {
+                widget.activate_action("listitem.select", Some(&(false, false).to_variant())).ok();
+                break;
+            }
+            hit = widget.parent();
+        }
+        if let Some((px, py)) = g.translate_coordinates(&m, x, y) {
+            popup.set_pointing_to(Some(&gdk::Rectangle::new(px as i32, py as i32, 1, 1)));
+            popup.popup();
+        }
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        let _ = &a;
+    });
+    grid.add_controller(click);
+
+    // Dropping on empty space copies into the folder you are looking at.
+    let drop = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY | gdk::DragAction::MOVE);
+    let a = app.clone();
+    drop.connect_drop(move |_, value, _, _| {
+        let Ok(files) = value.get::<gdk::FileList>() else { return false };
+        let folder = a.here();
+        let outside: Vec<_> = files.files().into_iter()
+            .filter(|f| !f.parent().is_some_and(|p| p.equal(&folder))).collect();
+        a.transfer(outside, folder, false);
+        true
+    });
+    main.add_controller(drop);
 
     let a = app.clone();
     app.filter.set_filter_func(move |o| {
