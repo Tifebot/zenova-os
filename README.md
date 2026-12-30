@@ -3,7 +3,7 @@
 **A New Era of Computing.**
 
 Zenova is an experimental Debian 13 (Trixie) operating system for x86-64
-laptops. The active development branch is `test-2-copy`, built around
+laptops. Development happens on the single `main` branch, built around
 GNOME Shell and Mutter with original Zenova branding and a macOS-inspired
 desktop direction.
 
@@ -13,9 +13,9 @@ desktop direction.
 > passed 17 security checks, 74 installer checks and 36 unit tests. GitHub
 > Actions run #385 for the current head failed before any steps started and
 > has no runner log. GitLab project `90494143` is marked for deletion and its
-> branch remains at `dabc781…`. No ISO has been produced or booted in QEMU.
+> mirror remains at `dabc781…`. No ISO has been produced or booted in QEMU.
 
-## Current branch inventory
+## Current feature inventory
 
 | Area | Current implementation | Evidence |
 |---|---|---|
@@ -36,8 +36,8 @@ desktop direction.
 **Evidence labels:** “PROVEN BY CI” means the exact static checks or unit tests named in
 the evidence column passed on the historical commit identified above. It does not mean the feature has been booted,
 visually inspected, or exercised against real virtual disks. “IN SOURCE” means
-the implementation/configuration exists in this branch but has not passed the
-listed CI proof.
+the implementation/configuration exists in the repository but has not passed
+the listed CI proof.
 
 ## Desktop
 
