@@ -13,43 +13,34 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 
 CSS = b"""
-window { background: #f5f5f7; color: #1d1d1f; }
-.navigation { background: #f2f2f4; padding: 14px 12px 12px; border-right: 1px solid #dedee3; }
-.account-card { background: #e8e8ec; border: 1px solid #dedee3; border-radius: 10px; padding: 10px; color: #202024; }
-.account-card:checked { background: #dcecff; border-color: #9bc8f7; color: #075fba; }
-.account-name { font-size: 13px; font-weight: 700; }
-.account-subtitle { color: #77777d; font-size: 11px; }
-.navigation-arrow { background: transparent; border: 0; color: #77777d; padding: 5px; }
-.navigation-arrow:hover { background: #ededf0; }
-.nav-button { color: #333338; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 9px; min-height: 34px; font-weight: 550; }
-.nav-button:checked { color: #ffffff; background: #0878e8; border: 1px solid #0878e8; }
-.nav-title { color: #1d1d1f; font-size: 22px; font-weight: 800; padding: 10px 12px 3px; letter-spacing: .5px; }
-.nav-subtitle { color: #77777d; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; padding: 0 12px 18px; }
-.nav-section { color: #8a8a90; font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 14px 12px 5px; }
-.nav-button { color: #333338; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 9px 12px; min-height: 38px; font-weight: 550; }
-.nav-button:hover { color: #111114; background: #e6e6ea; }
-.nav-button:checked { color: #ffffff; background: #0878e8; border: 1px solid #0878e8; }
-.sidebar-footer { color: #88888e; font-size: 10px; padding: 12px; }
-.main-area { background: #ffffff; }
-.topbar { background: #ffffff; border-bottom: 1px solid #e7e7eb; padding: 16px 30px; }
-.topbar-title { color: #202024; font-size: 12px; font-weight: 750; letter-spacing: 1px; }
-.topbar-hint { color: #85858b; font-size: 11px; }
-.content { padding: 30px 34px; }
-.page-title { font-size: 29px; font-weight: 750; color: #1d1d1f; }
-.page-subtitle { color: #6e6e73; font-size: 13px; }
-.muted { color: #6e6e73; }
-.panel { background: #f5f5f7; border: 1px solid #e5e5e9; border-radius: 13px; padding: 19px; }
-.metric { font-size: 18px; font-weight: 650; color: #242428; }
-.action { background: #0878e8; color: #ffffff; border: 1px solid #0878e8; border-radius: 9px; padding: 9px 15px; font-weight: 600; }
-.action:hover { background: #0068d7; }
-.card-label { color: #77777d; font-size: 10px; font-weight: 750; letter-spacing: .8px; }
-section, .content separator { color: #e5e5e9; }
-scale trough { background: #dedee3; border-radius: 99px; min-height: 6px; }
-scale highlight { background: #0878e8; border-radius: 99px; }
-scale slider { background: #ffffff; border: 2px solid #0878e8; min-width: 16px; min-height: 16px; }
-switch:checked { background: #0878e8; }
-entry, searchentry { background: #e9e9ed; color: #222226; border: 1px solid #dedee3; border-radius: 8px; }
-scrolledwindow { background: transparent; }
+window { background: #f2f2f7; color: #1d1d1f; }
+.navigation { background: #e9e9ee; padding: 12px; border-right: 1px solid #d1d1d6; }
+.nav-brand { color: #55555b; font-size: 12px; font-weight: 700; padding: 2px 8px 8px; }
+.account-card { background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 9px; color: #1d1d1f; }
+.account-card:hover { background: #dedee5; } .account-card:checked { background: #d7e3ff; border-color: #b6c9ed; color: #003d7a; }
+.account-name { font-size: 13px; font-weight: 650; } .account-subtitle { color: #636366; font-size: 11px; }
+.navigation-arrow { background: transparent; border: 0; color: #636366; border-radius: 7px; padding: 5px 8px; }
+.navigation-arrow:hover { background: #e5e5ea; color: #1d1d1f; }
+.nav-button { color: #1d1d1f; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 5px 9px; min-height: 34px; font-weight: 500; }
+.nav-button:hover { background: #dedee5; } .nav-button:checked { color: #ffffff; background: #0066cc; border: 1px solid #0066cc; }
+.nav-icon { border-radius: 7px; padding: 4px; color: #ffffff; background: #0066cc; }
+.nav-icon.connectivity { background: #0066cc; } .nav-icon.system { background: #3634a3; } .nav-icon.notifications { background: #c92a2a; }
+.nav-icon.security { background: #0071a4; } .nav-icon.hardware { background: #636366; } .nav-icon.zenova { background: #b25000; }
+.nav-section { color: #77777d; font-size: 10px; font-weight: 750; letter-spacing: .8px; padding: 12px 9px 4px; }
+.main-area { background: #f2f2f7; } .topbar { background: #f2f2f7; border-bottom: 1px solid #d1d1d6; padding: 12px 20px; min-height: 46px; }
+.topbar-title { color: #1d1d1f; font-size: 13px; font-weight: 650; } .topbar-hint { color: #636366; font-size: 11px; }
+.content { padding: 22px 24px; } .page-title { font-size: 25px; font-weight: 700; color: #1d1d1f; } .page-subtitle { color: #636366; font-size: 12px; }
+.muted { color: #636366; } .panel { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 11px; padding: 14px 16px; }
+.metric { font-size: 15px; font-weight: 600; color: #1d1d1f; } .action { background: #0066cc; color: #ffffff; border: 1px solid #0066cc; border-radius: 8px; padding: 8px 13px; font-weight: 600; }
+.action:hover { background: #005bb5; } .card-label { color: #636366; font-size: 10px; font-weight: 700; }
+.general-hero { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 12px; padding: 15px; } .general-hero-icon { background: #d7e3ff; color: #003d7a; border-radius: 10px; padding: 10px; }
+.general-hero-title { color: #1d1d1f; font-size: 16px; font-weight: 700; } .general-hero-subtitle { color: #636366; font-size: 12px; }
+.detail-row { background: #ffffff; padding: 11px 14px; border-bottom: 1px solid #d1d1d6; } .detail-label { color: #1d1d1f; font-size: 12px; } .detail-value { color: #636366; font-size: 12px; }
+.status-icon { border-radius: 7px; padding: 5px; color: #ffffff; background: #b25000; }
+section, .content separator { color: #d1d1d6; } scale trough { background: #e5e5ea; border-radius: 99px; min-height: 6px; } scale highlight { background: #0066cc; border-radius: 99px; }
+scale slider { background: #ffffff; border: 2px solid #0066cc; min-width: 16px; min-height: 16px; } switch:checked { background: #248a3d; }
+entry, searchentry { background: #ffffff; color: #1d1d1f; border: 1px solid #d1d1d6; border-radius: 8px; padding: 7px 9px; } scrolledwindow { background: transparent; }
+progressbar trough { background: #e5e5ea; border-radius: 99px; min-height: 7px; } progressbar progress { background: #0066cc; border-radius: 99px; }
 """;
 
 
@@ -121,6 +112,11 @@ class ControlCenter(Gtk.Application):
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         nav.add_css_class("navigation")
         nav.set_size_request(170, -1)
+
+        brand = Gtk.Label(label="Zenova OS")
+        brand.add_css_class("nav-brand")
+        brand.set_xalign(1)
+        nav.append(brand)
 
         # Search is deliberately the first sidebar item, followed by the account card.
         self.nav_search = Gtk.SearchEntry()
@@ -227,7 +223,9 @@ class ControlCenter(Gtk.Application):
             button.set_halign(Gtk.Align.FILL)
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             icon = Gtk.Image.new_from_icon_name(icon_name)
-            icon.set_pixel_size(20)
+            icon.set_pixel_size(18)
+            icon.add_css_class("nav-icon")
+            icon.add_css_class(group)
             row.append(icon)
             label = Gtk.Label(label=title)
             label.set_xalign(0)
@@ -265,6 +263,10 @@ class ControlCenter(Gtk.Application):
         self.page_title_label.set_hexpand(True)
         self.page_title_label.set_xalign(0.5)
         topbar.append(self.page_title_label)
+        hostname = Gtk.Label(label=platform.node() or "zenova.local")
+        hostname.add_css_class("topbar-hint")
+        hostname.set_xalign(1)
+        topbar.append(hostname)
         main.append(topbar)
         main.append(self.stack)
 
@@ -275,7 +277,7 @@ class ControlCenter(Gtk.Application):
         try:
             shell.set_position(int(saved.read_text()))
         except (OSError, ValueError):
-            shell.set_position(210)
+            shell.set_position(280)
         shell.connect("notify::position", lambda paned, _p: saved.write_text(str(paned.get_position())))
         self.window.set_child(shell)
         self.navigation_history = ["google-account"]
