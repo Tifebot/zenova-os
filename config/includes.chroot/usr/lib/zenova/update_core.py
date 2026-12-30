@@ -39,3 +39,27 @@ def fetch_release_json(request: urllib.request.Request) -> dict:
     if not isinstance(value, dict):
         raise ValueError("GitHub release metadata has an unexpected format.")
     return value
+
+
+def friendly_error(text: str) -> str:
+    """One plain sentence for the person; the raw text stays under technical details."""
+    lower = str(text).lower()
+    for needles, message in (
+        (("temporary failure", "could not resolve", "name or service", "network is unreachable", "timed out",
+          "connection refused", "failed to fetch", "urlopen error"),
+         "Couldn’t check or download because of the network. Check your internet connection and try again."),
+        (("signature",), "The update couldn’t be verified, so nothing was installed."),
+        (("sha-256",), "The download was damaged, so nothing was installed. Try again."),
+        (("no space left",), "Your disk is full. Free some space and try again."),
+        (("could not get lock", "unable to acquire"), "Another update is already running. Try again in a few minutes."),
+        (("not authorized", "dismissed", "incorrect password", "secrets were required"),
+         "The password wasn’t accepted or the request was cancelled."),
+        (("404", "no zenova system update"), "No update is available from Zenova right now."),
+    ):
+        if any(needle in lower for needle in needles):
+            return message
+    return "Something went wrong. Please try again."
+
+
+def human_size(size: int) -> str:
+    return f"{size / 1_000_000:.1f} MB" if size >= 1_000_000 else f"{max(1, round(size / 1000))} KB" if size else ""

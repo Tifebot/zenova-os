@@ -3,6 +3,8 @@ import os
 
 from gi.repository import Gio, GLib, Gtk
 
+from update_core import friendly_error
+
 SCHEMA = "org.gnome."
 
 
@@ -96,7 +98,7 @@ def wifi(app, box):
         args = ["nmcli", "--wait", "25"] + (["--ask"] if password else []) + ["dev", "wifi", "connect", ssid]
 
         def done(ok, out):
-            status.set_text(f"Connected to {ssid}." if ok else out.strip()[-200:])
+            status.set_text(f"Connected to {ssid}." if ok else friendly_error(out))
             scan()
         # The password goes over stdin so it never appears in the process list.
         run(args, done, f"{password}\n" if password else None)
@@ -110,7 +112,7 @@ def wifi(app, box):
     def show(ok, out):
         clear(networks)
         if not ok:
-            status.set_text(out.strip()[-200:])
+            status.set_text(friendly_error(out))
             return
         seen = set()
         for line in out.splitlines():
@@ -150,7 +152,7 @@ def bluetooth(app, box):
         status.set_text("Connecting…")
 
         def connected(ok, out):
-            status.set_text("Connected." if ok else out.strip()[-200:])
+            status.set_text("Connected." if ok else friendly_error(out))
         run(["bluetoothctl", "--agent", "NoInputNoOutput", "pair", mac], lambda *_:
             run(["bluetoothctl", "trust", mac], lambda *_: run(["bluetoothctl", "connect", mac], connected)))
 
@@ -247,7 +249,7 @@ def wallpaper(app, box):
 
 
 def report(status):
-    return lambda ok, out: status.set_text("Done." if ok else out.strip()[-250:])
+    return lambda ok, out: status.set_text("Done." if ok else friendly_error(out))
 
 
 def lines(box):

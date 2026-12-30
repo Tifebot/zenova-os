@@ -14,7 +14,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
-from update_core import is_newer_version, verify_sha256
+from update_core import friendly_error, human_size, is_newer_version, verify_sha256
 
 OS_BASE = "https://github.com/Tifebot/zenova-os/releases/download/zenova-os-update/"
 OS_KEY = "/usr/share/zenova/update-key.gpg"
@@ -52,6 +52,22 @@ def find_os_release():
     if newest is None:
         raise RuntimeError("No Zenova system update has been published.")
     return newest
+
+
+def remote_size(url: str) -> int:
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Zenova-Update-Manager"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return int(response.headers.get("Content-Length") or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def apt_size(spec: str) -> int:
+    out = subprocess.run(["apt-cache", "show", "--no-all-versions", spec],
+                         text=True, capture_output=True, timeout=30, check=False).stdout
+    match = re.search(r"^Size: (\d+)", out, re.M)
+    return int(match.group(1)) if match else 0
 
 
 def parse_upgrade_lines(output: str) -> list[dict]:
@@ -119,6 +135,8 @@ class ZenovaUpdater(Gtk.Application):
         self.status.set_xalign(0); self.status.set_wrap(True)
         self.status.add_css_class("dim-label")
         root.append(self.status)
+        self.progress = Gtk.ProgressBar(show_text=True, visible=False)
+        root.append(self.progress)
 
         split = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         split.set_wide_handle(True)
@@ -161,6 +179,10 @@ class ZenovaUpdater(Gtk.Application):
         self.details.set_left_margin(10); self.details.set_right_margin(10)
         detail_scroll.set_child(self.details)
         right.append(detail_scroll)
+        self.technical = ""
+        self.technical_button = Gtk.Button(label="Show technical details", visible=False)
+        self.technical_button.connect("clicked", lambda *_: self.set_details(self.technical))
+        right.append(self.technical_button)
 
         split.set_start_child(left); split.set_end_child(right)
         split.set_resize_start_child(True); split.set_shrink_start_child(False)
@@ -193,6 +215,37 @@ class ZenovaUpdater(Gtk.Application):
     def set_details(self, value):
         self.details.get_buffer().set_text(value)
 
+    def show_problem(self, status, raw):
+        self.technical = raw
+        self.technical_button.set_visible(True)
+        message = friendly_error(f"{status} {raw}")
+        self.status.set_text(message)
+        self.set_details(message)
+
+    def set_progress(self, fraction, text):
+        self.progress.set_visible(True)
+        self.progress.set_fraction(fraction)
+        self.progress.set_text(text)
+        return GLib.SOURCE_REMOVE
+
+    def run_apt(self, command):
+        """Run apt and turn its status lines into the percentage bar."""
+        command = command[:2] + ["-o", "APT::Status-Fd=1", "-o", "DPkg::Lock::Timeout=120"] + command[2:]
+        process = subprocess.Popen(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        output = []
+        for line in process.stdout:
+            parts = line.split(":")
+            if parts[0] in ("dlstatus", "pmstatus") and len(parts) > 2:
+                try:
+                    fraction = min(1.0, float(parts[2]) / 100)
+                except ValueError:
+                    continue
+                verb = "Downloading" if parts[0] == "dlstatus" else "Installing"
+                GLib.idle_add(self.set_progress, fraction, f"{verb}… {fraction:.0%}")
+            else:
+                output.append(line)
+        return process.wait(), "".join(output[-200:])
+
     def set_busy(self, busy):
         self.busy = busy
         self.check_button.set_sensitive(not busy)
@@ -207,7 +260,9 @@ class ZenovaUpdater(Gtk.Application):
         threading.Thread(target=fn, daemon=True).start()
 
     def check_updates(self, *_):
-        self.status.set_text("Refreshing signed software repositories…")
+        self.status.set_text("Checking for updates…")
+        self.progress.set_visible(False)
+        self.technical_button.set_visible(False)
         self.run_worker(self._check_worker)
 
     def _check_worker(self):
@@ -249,16 +304,34 @@ class ZenovaUpdater(Gtk.Application):
                     })
             except (OSError, ValueError, RuntimeError, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
                 component_note = f"\\nZenova component release check unavailable: {exc}"
-            status = f"{len(updates)} update(s) available." if updates else (
+            for item in updates:
+                item["size"] = (remote_size(item["url"]) if item["kind"] == "zenova"
+                                else apt_size(f'{item["name"]}={item["version"]}'))
+            total = human_size(sum(item["size"] for item in updates))
+            status = f"{len(updates)} update(s) available. Download size: {total or 'unknown'}." if updates else (
                 "Update check incomplete — the Zenova component feed could not be checked." if component_note
                 else "Zenova is up to date."
             )
             detail = "\\n".join(item["raw"] for item in updates) if updates else "No software updates are currently available."
-            GLib.idle_add(self.finish_check, updates, status, detail + component_note)
+            if component_note:
+                GLib.idle_add(self.finish_check, updates, friendly_error(component_note), friendly_error(component_note))
+                GLib.idle_add(self.offer_technical, component_note)
+            else:
+                GLib.idle_add(self.finish_check, updates, status, detail)
         except (OSError, subprocess.TimeoutExpired) as exc:
             GLib.idle_add(self.finish_check, [], "Update check failed.", str(exc))
 
+    def offer_technical(self, raw):
+        self.technical = raw
+        self.technical_button.set_visible(True)
+        return GLib.SOURCE_REMOVE
+
     def finish_check(self, updates, status, detail):
+        failed = "failed" in status.lower() or "could not" in status.lower()
+        if failed:
+            raw, detail = detail, friendly_error(f"{status} {detail}")
+            status = detail
+            self.offer_technical(raw)
         self.updates = updates
         self.check_buttons = {}
         child = self.update_list.get_first_child()
@@ -277,7 +350,7 @@ class ZenovaUpdater(Gtk.Application):
             labels.set_hexpand(True)
             name = Gtk.Label(label=update["name"])
             name.set_xalign(0); name.set_ellipsize(3)
-            version = Gtk.Label(label=f'{update["installed"]}  →  {update["version"]}')
+            version = Gtk.Label(label=f'{update["installed"]}  →  {update["version"]}   {human_size(update.get("size", 0))}')
             version.set_xalign(0); version.add_css_class("dim-label")
             labels.append(name); labels.append(version)
             row_box.append(check); row_box.append(labels)
@@ -368,7 +441,14 @@ class ZenovaUpdater(Gtk.Application):
             if component:
                 request = urllib.request.Request(component["url"], headers={"User-Agent": "Zenova-Update-Manager"})
                 with urllib.request.urlopen(request, timeout=60) as response:
-                    payload = response.read(20 * 1024 * 1024 + 1)
+                    total = int(response.headers.get("Content-Length") or 0)
+                    payload = b""
+                    while len(payload) <= 20 * 1024 * 1024 and (chunk := response.read(16384)):
+                        payload += chunk
+                        if total:
+                            done = min(1.0, len(payload) / total)
+                            GLib.idle_add(self.set_progress, done,
+                                          f"Downloading… {done:.0%} of {human_size(total)}")
                 if len(payload) > 20 * 1024 * 1024:
                     raise ValueError("The Zenova component package exceeds the 20 MiB safety limit.")
                 if not verify_sha256(payload, component["digest"]):
@@ -376,12 +456,11 @@ class ZenovaUpdater(Gtk.Application):
                 with tempfile.NamedTemporaryFile(prefix="zenova-components-", suffix=".deb", delete=False) as package:
                     package.write(payload)
                     package_path = package.name
-                result = subprocess.run(
-                    ["pkexec", "apt-get", "install", "-y", "--no-remove", "--no-install-recommends", package_path],
-                    text=True, capture_output=True, timeout=900, check=False,
-                )
-                logs.append(result.stdout + "\n" + result.stderr)
-                if result.returncode:
+                GLib.idle_add(self.set_progress, 0.0, "Installing…")
+                code, output = self.run_apt(
+                    ["pkexec", "apt-get", "install", "-y", "--no-remove", "--no-install-recommends", package_path])
+                logs.append(output)
+                if code:
                     GLib.idle_add(self.finish_install, False, "Zenova OS installation failed.", "\n".join(logs)[-9000:])
                     return
             if apt_updates:
@@ -404,13 +483,11 @@ class ZenovaUpdater(Gtk.Application):
                                   "APT's plan no longer matches the updates you selected. Check for updates again.",
                                   simulation.stdout[-7000:])
                     return
-                result = subprocess.run(
+                code, output = self.run_apt(
                     ["pkexec", "apt-get", "--no-remove", "--only-upgrade",
-                     "--no-install-recommends", "install", "-y", "--", *specs],
-                    text=True, capture_output=True, timeout=3600, check=False,
-                )
-                logs.append(result.stdout + "\n" + result.stderr)
-                if result.returncode:
+                     "--no-install-recommends", "install", "-y", "--", *specs])
+                logs.append(output)
+                if code:
                     GLib.idle_add(self.finish_install, False, "System package installation failed.", "\n".join(logs)[-9000:])
                     return
             GLib.idle_add(self.finish_install, True, "Selected updates installed successfully. Restart if requested.", "\n".join(logs)[-9000:] or "No changes were required.")
@@ -421,8 +498,14 @@ class ZenovaUpdater(Gtk.Application):
                 os.unlink(package_path)
 
     def finish_install(self, success, status, detail):
-        self.status.set_text(status)
-        self.set_details(detail)
+        if success:
+            self.set_progress(1.0, "Done")
+            self.status.set_text("Update installed. Log out and back in to finish.")
+            self.set_details("Everything was installed successfully.")
+            self.offer_technical(detail)
+        else:
+            self.progress.set_visible(False)
+            self.show_problem(status, detail)
         self.set_busy(False)
         if success:
             self.updates = []
