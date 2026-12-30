@@ -67,6 +67,41 @@ def os_name() -> str:
     return "Zenova development image"
 
 
+def google_accounts() -> list[str]:
+    """Return Google identities already connected through GNOME Online Accounts."""
+    try:
+        manager = Gio.DBusProxy.new_for_bus_sync(
+            Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
+            "org.gnome.OnlineAccounts", "/org/gnome/OnlineAccounts",
+            "org.gnome.OnlineAccounts.Manager", None,
+        )
+        result = manager.call_sync(
+            "GetAccounts", None, Gio.DBusCallFlags.NONE, 3000, None,
+        )
+        paths = result.unpack()[0]
+        identities = []
+        for path in paths:
+            account = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
+                "org.gnome.OnlineAccounts", path,
+                "org.gnome.OnlineAccounts.Account", None,
+            )
+
+            def prop(name):
+                value = account.get_cached_property(name)
+                return value.unpack() if value is not None else ""
+
+            provider = str(prop("ProviderType") or prop("ProviderName")).lower()
+            if "google" not in provider:
+                continue
+            identity = prop("PresentationIdentity") or prop("Identity")
+            if identity:
+                identities.append(str(identity))
+        return identities
+    except (GLib.Error, OSError, TypeError, IndexError, AttributeError):
+        return []
+
+
 def service_state(service: str) -> str:
     try:
         result = subprocess.run(
@@ -171,6 +206,7 @@ class ControlCenter(Gtk.Application):
             ("zenova", "ZENOVA"),
         ]
 
+        self.google_accounts = google_accounts()
         account_page = self.google_account_page()
         account_scroller = Gtk.ScrolledWindow()
         account_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -184,10 +220,15 @@ class ControlCenter(Gtk.Application):
         avatar.set_pixel_size(38)
         account_row.append(avatar)
         account_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        account_name = Gtk.Label(label="Google Account")
+        account_name = Gtk.Label(label=self.google_accounts[0] if self.google_accounts else "Google Account")
         account_name.set_xalign(0)
         account_name.add_css_class("account-name")
-        account_hint = Gtk.Label(label="Sign in or manage account")
+        account_hint_text = (
+            "Google account connected" if len(self.google_accounts) == 1
+            else f"{len(self.google_accounts)} Google accounts connected" if self.google_accounts
+            else "Not connected · Sign in to Google"
+        )
+        account_hint = Gtk.Label(label=account_hint_text)
         account_hint.set_xalign(0)
         account_hint.add_css_class("account-subtitle")
         account_labels.append(account_name)
@@ -389,9 +430,28 @@ class ControlCenter(Gtk.Application):
         return box
 
     def google_account_page(self):
-        box = self.page("Google Account", "Connect or manage your Google account using GNOME Online Accounts.")
-        box.append(self.card("Google Account", "Zenova delegates account sign-in and token storage to the system account provider. Zenova Settings does not collect or store your Google password."))
-        box.append(self.action_button("Open Internet Accounts", ["gnome-control-center", "online-accounts"]))
+        accounts = getattr(self, "google_accounts", [])
+        if accounts:
+            box = self.page(
+                "Google Account",
+                "Your Google account is connected through GNOME Online Accounts.",
+            )
+            for identity in accounts:
+                box.append(self.card("Connected Google account", identity))
+            box.append(self.card(
+                "Account security",
+                "Sign-in and token storage are managed by GNOME Online Accounts. Zenova Settings never collects or stores your Google password.",
+            ))
+        else:
+            box = self.page(
+                "Google Account",
+                "Connect or manage your Google account using GNOME Online Accounts.",
+            )
+            box.append(self.card(
+                "No Google account connected",
+                "Sign in through Internet Accounts. Once connected, your account will appear here.",
+            ))
+        box.append(self.action_button("Manage Internet Accounts", ["gnome-control-center", "online-accounts"]))
         return box
 
 
