@@ -6,9 +6,10 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {getDefault as getSystemActions} from 'resource:///org/gnome/shell/misc/systemActions.js';
+import {MenuBar} from './menubar.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const CELL = 62;
+const CELL = 54;
 const GAP = 10;
 const PLAYER = 'org.mpris.MediaPlayer2';
 
@@ -19,6 +20,7 @@ export default class ZenovaControl extends Extension {
         this._hidden = new Set(this._load());
         this._editing = false;
         this._timers = new Set();
+        this._menuBar = new MenuBar(this.path);
         this._panel.menu.connectObject('open-state-changed', (_menu, open) => {
             if (open)
                 this._open();
@@ -28,6 +30,8 @@ export default class ZenovaControl extends Extension {
     }
 
     disable() {
+        this._menuBar.destroy();
+        this._menuBar = null;
         for (const id of this._timers)
             GLib.source_remove(id);
         this._timers.clear();
@@ -75,7 +79,7 @@ export default class ZenovaControl extends Extension {
         this._notifications = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         this._color = new Gio.Settings({schema_id: 'org.gnome.settings-daemon.plugins.color'});
 
-        const root = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'zc-root'});
+        const root = new St.BoxLayout({vertical: true, style_class: 'zc-root'});
         const layout = new Clutter.GridLayout({row_spacing: GAP, column_spacing: GAP});
         const grid = new St.Widget({layout_manager: layout});
         const put = (id, actor, column, row, width = 1, height = 1) => {
@@ -90,9 +94,9 @@ export default class ZenovaControl extends Extension {
         put('wifi', this._pill('wifi', 'network-wireless-symbolic', 'Wi-Fi',
             () => this._wifi()?.emit('clicked', 1)), 0, 0, 2);
         put('media', this._media(), 2, 0, 2, 2);
-        put('bluetooth', this._circle('bluetooth', 'bluetooth-active-symbolic', 'Bluetooth',
-            () => this._bluetooth()?.emit('clicked', 1)), 0, 1);
-        put('share', this._circle('share', 'send-to-symbolic', 'Nearby Share', soon('Nearby Share')), 1, 1);
+        put('bluetooth', this._white(this._circle('bluetooth', 'bluetooth-active-symbolic', 'Bluetooth',
+            () => this._bluetooth()?.emit('clicked', 1))), 0, 1);
+        put('share', this._white(this._circle('share', 'send-to-symbolic', 'Nearby Share', soon('Nearby Share'))), 1, 1);
 
         put('focus', this._pill('focus', 'weather-clear-night-symbolic', 'Focus',
             flip(this._notifications, 'show-banners')), 0, 2, 2);
@@ -126,12 +130,6 @@ export default class ZenovaControl extends Extension {
             flip(this._color, 'night-light-enabled')), 2, 7);
         put('lock', this._circle('lock', 'system-lock-screen-symbolic', 'Lock Screen',
             () => actions.activateLockScreen()), 3, 7);
-
-        // macOS keeps these in the Apple menu; Zenova has no such menu yet.
-        put('settings', this._circle('settings', 'emblem-system-symbolic', 'Settings',
-            () => this._launch('org.gnome.Settings.desktop', 'Settings')), 2, 8);
-        put('power', this._circle('power', 'system-shutdown-symbolic', 'Power Off',
-            () => actions.activatePowerOff()), 3, 8);
 
         this._editButton = new St.Button({style_class: 'zc-edit', label: 'Edit Controls',
             x_align: Clutter.ActorAlign.CENTER, can_focus: true});
@@ -181,6 +179,11 @@ export default class ZenovaControl extends Extension {
         return button;
     }
 
+    _white(tile) {
+        tile.add_style_class_name('zc-white');
+        return tile;
+    }
+
     _circle(id, icon, name, action) {
         return this._tile(id, new St.Icon({icon_name: icon, style_class: 'zc-icon'}), 'zc-circle', name, action);
     }
@@ -189,10 +192,12 @@ export default class ZenovaControl extends Extension {
         const box = new St.BoxLayout({style_class: 'zc-row', x_expand: true});
         const badge = new St.Bin({style_class: 'zc-badge', y_align: Clutter.ActorAlign.CENTER,
             child: new St.Icon({icon_name: icon, style_class: 'zc-icon'})});
-        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
+        const text = new St.BoxLayout({vertical: true,
             y_align: Clutter.ActorAlign.CENTER});
         const title = new St.Label({text: name, style_class: 'zc-title'});
         title.clutter_text.line_wrap = true;
+        title.clutter_text.ellipsize = 0; // wrap long names instead of cutting them off
+        title.set_style('width: 72px;');
         const subtitle = new St.Label({style_class: 'zc-subtitle', visible: false});
         text.add_child(title);
         text.add_child(subtitle);
@@ -229,7 +234,7 @@ export default class ZenovaControl extends Extension {
     }
 
     _sliderCard(name, icon, find) {
-        const card = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'zc-tile zc-card'});
+        const card = new St.BoxLayout({vertical: true, style_class: 'zc-tile zc-card'});
         card.add_child(new St.Label({text: name, style_class: 'zc-title'}));
         const row = new St.BoxLayout({style_class: 'zc-row'});
         row.add_child(new St.Icon({icon_name: icon, style_class: 'zc-small'}));
@@ -237,6 +242,11 @@ export default class ZenovaControl extends Extension {
         slider.x_expand = true;
         slider.accessible_name = name;
         row.add_child(slider);
+        const end = name === 'Sound' ? 'audio-headphones-symbolic' : 'display-brightness-symbolic';
+        const side = new St.Button({style_class: 'zc-media', can_focus: true, accessible_name: `${name} settings`,
+            child: new St.Icon({icon_name: end, style_class: 'zc-small'})});
+        side.connect('clicked', () => !this._editing && this._launch('org.gnome.Settings.desktop', 'Settings'));
+        row.add_child(side);
         card.add_child(row);
         const source = find()?.slider;
         if (source) {
@@ -256,7 +266,7 @@ export default class ZenovaControl extends Extension {
     }
 
     _media() {
-        const card = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'zc-tile zc-card'});
+        const card = new St.BoxLayout({vertical: true, style_class: 'zc-tile zc-card'});
         this._song = new St.Label({text: 'Not Playing', style_class: 'zc-title'});
         this._artist = new St.Label({style_class: 'zc-subtitle'});
         const buttons = new St.BoxLayout({style_class: 'zc-row', x_align: Clutter.ActorAlign.CENTER,
@@ -270,6 +280,9 @@ export default class ZenovaControl extends Extension {
             if (method === 'PlayPause')
                 this._playIcon = child;
         }
+        this._art = new St.Icon({icon_name: 'audio-x-generic-symbolic', icon_size: 30, style_class: 'zc-art',
+            x_align: Clutter.ActorAlign.START});
+        card.add_child(this._art);
         card.add_child(this._song);
         card.add_child(this._artist);
         card.add_child(buttons);
@@ -304,6 +317,11 @@ export default class ZenovaControl extends Extension {
                         const meta = props.Metadata ?? {};
                         this._song.text = meta['xesam:title'] || 'Playing';
                         this._artist.text = meta['xesam:artist']?.join(', ') ?? '';
+                        const art = meta['mpris:artUrl'];
+                        if (art?.startsWith('file://'))
+                            this._art.gicon = Gio.icon_new_for_string(art);
+                        else
+                            this._art.icon_name = 'audio-x-generic-symbolic';
                         this._playIcon.icon_name = props.PlaybackStatus === 'Playing'
                             ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
                     });

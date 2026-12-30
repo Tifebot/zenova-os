@@ -1,4 +1,5 @@
 [org/gnome/desktop/interface]
+clock-show-weekday=true
 font-name='Inter 10'
 document-font-name='Inter 10'
 monospace-font-name='Monospace 10'
