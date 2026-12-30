@@ -1,8 +1,31 @@
-/* Zenova: red, amber and green window buttons */
-headerbar button.titlebutton { min-width: 14px; min-height: 14px; padding: 0; margin: 0 2px; border-radius: 99px; border: none; box-shadow: none; background-image: none; }
-headerbar button.titlebutton.close, headerbar button.titlebutton.close:hover, headerbar button.titlebutton.close:backdrop { background-color: #ff5f57; color: rgba(0,0,0,0); }
-headerbar button.titlebutton.close:hover { color: rgba(0,0,0,0.6); }
-headerbar button.titlebutton.minimize, headerbar button.titlebutton.minimize:hover, headerbar button.titlebutton.minimize:backdrop { background-color: #febc2e; color: rgba(0,0,0,0); }
-headerbar button.titlebutton.minimize:hover { color: rgba(0,0,0,0.6); }
-headerbar button.titlebutton.maximize, headerbar button.titlebutton.maximize:hover, headerbar button.titlebutton.maximize:backdrop { background-color: #28c840; color: rgba(0,0,0,0); }
-headerbar button.titlebutton.maximize:hover { color: rgba(0,0,0,0.6); }
+/* Zenova macOS-style window controls for GTK 3 header bars. */
+headerbar button.titlebutton {
+  min-width: 13px;
+  min-height: 13px;
+  padding: 0;
+  margin: 0 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow: none;
+  background-image: none;
+}
+headerbar button.titlebutton image {
+  min-width: 8px;
+  min-height: 8px;
+  -gtk-icon-size: 8px;
+  opacity: 0;
+}
+headerbar button.titlebutton:hover image,
+headerbar button.titlebutton:focus-visible image {
+  opacity: 1;
+  color: rgba(0, 0, 0, 0.72);
+}
+headerbar button.titlebutton.close,
+headerbar button.titlebutton.close:hover,
+headerbar button.titlebutton.close:backdrop { background-color: #ff5f57; }
+headerbar button.titlebutton.minimize,
+headerbar button.titlebutton.minimize:hover,
+headerbar button.titlebutton.minimize:backdrop { background-color: #febc2e; }
+headerbar button.titlebutton.maximize,
+headerbar button.titlebutton.maximize:hover,
+headerbar button.titlebutton.maximize:backdrop { background-color: #28c840; }
