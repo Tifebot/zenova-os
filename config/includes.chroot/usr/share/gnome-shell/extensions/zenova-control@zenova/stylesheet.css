@@ -1,15 +1,26 @@
-.zenova-cc.quick-settings { background-color: rgba(38,40,48,0.88); border: 1px solid rgba(255,255,255,0.16);
-  border-radius: 22px; padding: 12px; }
-.zenova-cc .quick-settings-grid { spacing-rows: 10px; spacing-columns: 10px; }
-.zenova-cc .quick-toggle, .zenova-cc .quick-toggle:checked, .zenova-cc .quick-toggle-has-menu,
-.zenova-cc .quick-toggle-has-menu:checked { background-color: transparent; color: #ffffff; border-radius: 16px; }
-.zenova-cc .quick-toggle, .zenova-cc .quick-toggle-has-menu { background-color: rgba(255,255,255,0.10); min-height: 54px; }
-.zenova-cc .quick-toggle-has-menu .quick-toggle { background-color: transparent; }
-.zenova-cc .quick-toggle-menu-button, .zenova-cc .quick-toggle-menu-button:checked { background-color: transparent; color: #ffffff; }
-.zenova-cc .quick-toggle-icon { background-color: rgba(255,255,255,0.18); border-radius: 99px; padding: 8px; icon-size: 16px; }
-.zenova-cc .quick-toggle:checked .quick-toggle-icon { background-color: #0a84ff; color: #ffffff; }
-.zenova-cc .quick-slider { background-color: rgba(255,255,255,0.10); border-radius: 16px; padding: 8px 6px; }
-.zenova-cc .quick-slider .slider { -slider-handle-radius: 9px; -barlevel-height: 18px;
-  -barlevel-background-color: rgba(255,255,255,0.20); -barlevel-active-background-color: #ffffff;
-  -barlevel-border-width: 0; color: #ffffff; }
-.zenova-cc .icon-button { background-color: rgba(255,255,255,0.10); color: #ffffff; }
+.zenova-cc.quick-settings { background-color: transparent; border: none; box-shadow: none; padding: 4px; }
+.zc-root { spacing: 12px; }
+.zc-tile { background-color: rgba(110,116,150,0.84); border: 1px solid rgba(255,255,255,0.24); color: #ffffff;
+  border-radius: 24px; }
+.zc-tile:hover { background-color: rgba(130,136,170,0.90); }
+.zc-tile:focus { border-color: #ffffff; }
+.zc-circle { border-radius: 99px; }
+.zc-circle:checked { background-color: #ffffff; color: #0a84ff; }
+.zc-pill { border-radius: 99px; padding: 0 9px; }
+.zc-card { padding: 9px 14px; spacing: 6px; border-radius: 20px; }
+.zc-media-tile { padding: 0; }
+.zc-media-tile .zc-card { background-color: transparent; border: none; }
+.zc-row { spacing: 8px; }
+.zc-badge { width: 36px; height: 36px; border-radius: 99px; background-color: rgba(255,255,255,0.20); }
+.zc-pill:checked .zc-badge { background-color: #ffffff; color: #0a84ff; }
+.zc-icon { icon-size: 18px; }
+.zc-small { icon-size: 14px; }
+.zc-title { font-size: 9pt; font-weight: bold; }
+.zc-subtitle { font-size: 8pt; color: rgba(255,255,255,0.75); }
+.zc-media { padding: 5px; border-radius: 99px; color: #ffffff; }
+.zc-media:hover { background-color: rgba(255,255,255,0.20); }
+.zc-card .slider { -slider-handle-radius: 8px; -barlevel-height: 6px; -barlevel-border-width: 0;
+  -barlevel-background-color: rgba(255,255,255,0.30); -barlevel-active-background-color: #ffffff; color: #ffffff; }
+.zc-editing { border: 2px dashed #ffffff; }
+.zc-edit { background-color: rgba(110,116,150,0.84); color: #ffffff; border-radius: 99px; padding: 5px 16px;
+  font-size: 9pt; font-weight: bold; }

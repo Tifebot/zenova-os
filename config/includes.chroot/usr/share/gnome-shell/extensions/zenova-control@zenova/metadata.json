@@ -1,6 +1,6 @@
 {
   "uuid": "zenova-control@zenova",
   "name": "Zenova Control Center",
-  "description": "Card layout for Quick Settings with Display and Sound sliders below the tiles.",
+  "description": "Floating control tiles, media player, display and sound sliders, and Edit Controls.",
   "shell-version": ["48"]
 }
