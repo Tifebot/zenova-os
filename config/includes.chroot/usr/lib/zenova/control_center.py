@@ -15,7 +15,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 CSS = b"""
 * { font-family: "Inter"; }
 window { background: #f2f2f7; color: #1d1d1f; }
-.navigation { background: #e9e9ee; padding: 12px; border-right: 1px solid #d1d1d6; }
+.navigation { background: #e9e9ee; padding: 10px; border-right: 1px solid #d1d1d6; }
 .nav-brand { color: #55555b; font-size: 12px; font-weight: 700; padding: 2px 8px 8px; }
 .account-card { background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 9px; color: #1d1d1f; }
 .account-card:hover { background: #dedee5; } .account-card:checked { background: #d7e3ff; border-color: #b6c9ed; color: #003d7a; }
@@ -28,13 +28,13 @@ window { background: #f2f2f7; color: #1d1d1f; }
 .nav-icon.connectivity { background: #0066cc; } .nav-icon.system { background: #3634a3; } .nav-icon.notifications { background: #c92a2a; }
 .nav-icon.security { background: #0071a4; } .nav-icon.hardware { background: #636366; } .nav-icon.zenova { background: #b25000; }
 .nav-section { color: #77777d; font-size: 10px; font-weight: 750; letter-spacing: .8px; padding: 12px 9px 4px; }
-.main-area { background: #f2f2f7; } .topbar { background: #f2f2f7; border-bottom: 1px solid #d1d1d6; padding: 12px 20px; min-height: 46px; }
+.main-area { background: #f2f2f7; } .topbar { background: #f2f2f7; border-bottom: 1px solid #d1d1d6; padding: 10px 16px; min-height: 42px; }
 .topbar-title { color: #1d1d1f; font-size: 13px; font-weight: 650; } .topbar-hint { color: #636366; font-size: 11px; }
-.content { padding: 22px 24px; } .page-title { font-size: 25px; font-weight: 700; color: #1d1d1f; } .page-subtitle { color: #636366; font-size: 12px; }
-.muted { color: #636366; } .panel { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 11px; padding: 14px 16px; }
+.content { padding: 18px 20px; } .page-title { font-size: 25px; font-weight: 700; color: #1d1d1f; } .page-subtitle { color: #636366; font-size: 12px; }
+.muted { color: #636366; } .panel { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 11px; padding: 12px 14px; }
 .metric { font-size: 15px; font-weight: 600; color: #1d1d1f; } .action { background: #0066cc; color: #ffffff; border: 1px solid #0066cc; border-radius: 8px; padding: 8px 13px; font-weight: 600; }
 .action:hover { background: #005bb5; } .card-label { color: #636366; font-size: 10px; font-weight: 700; }
-.general-hero { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 12px; padding: 15px; } .general-hero-icon { background: #d7e3ff; color: #003d7a; border-radius: 10px; padding: 10px; }
+.general-hero { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 12px; padding: 13px; } .general-hero-icon { background: #d7e3ff; color: #003d7a; border-radius: 10px; padding: 10px; }
 .general-hero-title { color: #1d1d1f; font-size: 16px; font-weight: 700; } .general-hero-subtitle { color: #636366; font-size: 12px; }
 .detail-row { background: #ffffff; padding: 11px 14px; border-bottom: 1px solid #d1d1d6; } .detail-label { color: #1d1d1f; font-size: 12px; } .detail-value { color: #636366; font-size: 12px; }
 .status-icon { border-radius: 7px; padding: 5px; color: #ffffff; background: #b25000; }
