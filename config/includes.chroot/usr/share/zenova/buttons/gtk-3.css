@@ -1,9 +1,11 @@
 /* Zenova macOS-style window controls for GTK 3 header bars. */
 headerbar button.titlebutton {
-  min-width: 13px;
-  min-height: 13px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
   padding: 0;
-  margin: 0 3px;
+  margin: 0 4px;
   border-radius: 50%;
   border: 1px solid rgba(0, 0, 0, 0.18);
   box-shadow: none;
