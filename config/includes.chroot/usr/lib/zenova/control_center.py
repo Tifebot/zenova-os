@@ -41,7 +41,8 @@ window { background: #f2f2f7; color: #1d1d1f; }
 section, .content separator { color: #d1d1d6; } scale trough { background: #e5e5ea; border-radius: 99px; min-height: 6px; } scale highlight { background: #0066cc; border-radius: 99px; }
 scale slider { background: #ffffff; border: 2px solid #0066cc; min-width: 16px; min-height: 16px; } switch:checked { background: #248a3d; }
 entry, searchentry { background: #ffffff; color: #1d1d1f; border: 1px solid #d1d1d6; border-radius: 8px; padding: 4px 8px; min-height: 30px; font-size: 12px; }
-.navigation searchentry { min-height: 30px; padding: 3px 8px; margin: 2px 4px 6px; } scrolledwindow { background: transparent; }
+.navigation searchentry, .navigation entry.search { min-height: 30px; padding: 3px 8px; margin: 2px 4px 6px; font-size: 12px; }
+entry.search { min-height: 30px; padding: 3px 8px; } scrolledwindow { background: transparent; }
 progressbar trough { background: #e5e5ea; border-radius: 99px; min-height: 7px; } progressbar progress { background: #0066cc; border-radius: 99px; }
 
 DARK_CSS = CSS + b"""
