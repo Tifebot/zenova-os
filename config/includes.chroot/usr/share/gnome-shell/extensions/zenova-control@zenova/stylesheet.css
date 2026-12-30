@@ -1,5 +1,7 @@
-#panel.zc-panel { background-color: rgba(236,238,246,0.82); color: #111111; font-size: 10pt; }
-#panel.zc-panel .panel-button { color: #111111; -natural-hpadding: 9px; -minimum-hpadding: 7px; }
+#panel.zc-panel { background-color: rgba(0,0,0,0.28); color: #ffffff; font-size: 10pt; }
+#panel.zc-panel .panel-button { color: #ffffff; -natural-hpadding: 9px; -minimum-hpadding: 7px; }
+#panel.zc-panel.zc-on-light { background-color: rgba(255,255,255,0.45); color: #111111; }
+#panel.zc-panel.zc-on-light .panel-button { color: #111111; }
 #panel.zc-panel .zc-appname { font-weight: 800; }
 .zc-logo { icon-size: 16px; }
 .zenova-cc.quick-settings { background-color: transparent; border: none; box-shadow: none; padding: 4px; }
