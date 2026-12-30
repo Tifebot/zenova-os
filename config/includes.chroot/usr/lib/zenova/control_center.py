@@ -44,6 +44,7 @@ entry, searchentry { background: #ffffff; color: #1d1d1f; border: 1px solid #d1d
 .navigation searchentry, .navigation entry.search { min-height: 30px; padding: 3px 8px; margin: 2px 4px 6px; font-size: 12px; }
 entry.search { min-height: 30px; padding: 3px 8px; } scrolledwindow { background: transparent; }
 progressbar trough { background: #e5e5ea; border-radius: 99px; min-height: 7px; } progressbar progress { background: #0066cc; border-radius: 99px; }
+"""
 
 DARK_CSS = CSS + b"""
 window, .main-area, .content { background: #1c1c1e; color: #f5f5f7; }
@@ -63,10 +64,6 @@ scale trough, progressbar trough { background: #3a3a3c; }
 scale slider { background: #2c2c2e; }
 section, .content separator { color: #3a3a3c; }
 """
-
-
-def read_mem_gib() -> str:
-""";
 
 
 def read_mem_gib() -> str:
@@ -157,15 +154,25 @@ class ControlCenter(Gtk.Application):
         if display is None:
             display = Gdk.Display.get_default()
         dark = False
+        scheme_is_explicit = False
         if self.interface_settings is not None:
             try:
-                dark = self.interface_settings.get_string("color-scheme") == "prefer-dark"
+                scheme = self.interface_settings.get_string("color-scheme")
+                if scheme == "prefer-dark":
+                    dark = True
+                    scheme_is_explicit = True
+                elif scheme == "prefer-light":
+                    dark = False
+                    scheme_is_explicit = True
             except GLib.Error:
                 pass
-        if not dark:
+        if not scheme_is_explicit:
             try:
                 gtk_settings = Gtk.Settings.get_default()
-                dark = bool(gtk_settings.get_property("gtk-application-prefer-dark-theme")) if gtk_settings else False
+                if gtk_settings:
+                    dark = bool(gtk_settings.get_property("gtk-application-prefer-dark-theme"))
+                    theme_name = (gtk_settings.get_property("gtk-theme-name") or "").lower()
+                    dark = dark or theme_name.endswith("-dark") or "dark" in theme_name
             except (GLib.Error, TypeError):
                 pass
         css = DARK_CSS if dark else CSS
@@ -181,6 +188,9 @@ class ControlCenter(Gtk.Application):
     def on_color_scheme_changed(self, _settings, _key):
         self.apply_color_scheme()
 
+    def on_gtk_theme_changed(self, _settings, _pspec):
+        self.apply_color_scheme()
+
     def do_activate(self):
         if self.window:
             self.window.present()
@@ -189,6 +199,10 @@ class ControlCenter(Gtk.Application):
         self.css_provider = Gtk.CssProvider()
         self._css_provider_registered = False
         self.interface_settings = None
+        self.gtk_settings = Gtk.Settings.get_default()
+        if self.gtk_settings is not None:
+            self.gtk_settings.connect("notify::gtk-application-prefer-dark-theme", self.on_gtk_theme_changed)
+            self.gtk_settings.connect("notify::gtk-theme-name", self.on_gtk_theme_changed)
         try:
             self.interface_settings = Gio.Settings.new("org.gnome.desktop.interface")
             self.interface_settings.connect("changed::color-scheme", self.on_color_scheme_changed)
