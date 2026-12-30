@@ -3,7 +3,14 @@ name: Publish Zenova OS update
 "on":
   push:
     branches: [main]
-    paths: ["config/includes.chroot/usr/**", "config/includes.chroot/etc/default/**", ".github/workflows/publish-os-update.yml"]
+    paths:
+      - "config/includes.chroot/usr/**"
+      - "apps/**"
+      - "scripts/build-files.sh"
+      - "config/includes.chroot/etc/dconf/**"
+      - "config/includes.chroot/etc/xdg/**"
+      - "config/includes.chroot/etc/default/**"
+      - ".github/workflows/publish-os-update.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          sh scripts/build-files.sh
           mkdir dist
           v="0.1.${GITHUB_RUN_NUMBER}"
           sh config/includes.chroot/usr/share/zenova/make-system-deb.sh \

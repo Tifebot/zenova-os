@@ -248,6 +248,7 @@ jobs:
             return "${build_status}"
           }
           trap report_live_build_failure ERR
+          sh scripts/build-files.sh
           sudo lb build 2>&1 | tee artifacts/iso/live-build.log
           trap - ERR
           find_args=(

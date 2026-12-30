@@ -7,3 +7,5 @@ cache/
 config/binary
 config/chroot
 config/bootstrap
+/config/includes.chroot/usr/bin/zenova-files
+apps/*/target/
