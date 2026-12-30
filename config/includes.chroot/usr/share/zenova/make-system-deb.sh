@@ -4,7 +4,7 @@ set -eu
 v=$1; root=$(cd "$2" && pwd); out=$3; w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 for p in usr/lib/zenova usr/share/zenova usr/share/plymouth/themes/zenova usr/local/bin/zenova-launchpad \
   usr/local/bin/zenova-wallpaper usr/share/applications/zenova-control-center.desktop \
-  usr/share/applications/zenova-update-manager.desktop etc/default/grub.d/20-zenova-splash.cfg usr/share/gnome-shell/extensions/zenova-lock@zenova \
+  usr/share/applications/zenova-update-manager.desktop etc/default/grub.d/20-zenova-splash.cfg usr/share/gnome-shell/extensions/zenova-lock@zenova usr/share/gnome-shell/extensions/zenova-control@zenova \
   usr/share/backgrounds/zenova.svg etc/dconf/db/local.d/00-zenova; do
   mkdir -p "$w/$(dirname $p)"; cp -a "$root/$p" "$w/$p"
 done
