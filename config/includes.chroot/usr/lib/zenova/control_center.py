@@ -12,45 +12,163 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 
+import grp
+import pwd
+import socket
+
 CSS = b"""
-window { background: #f5f5f7; color: #1d1d1f; }
-.navigation { background: #f2f2f4; padding: 14px 12px 12px; border-right: 1px solid #dedee3; }
-.account-card { background: #e8e8ec; border: 1px solid #dedee3; border-radius: 10px; padding: 10px; color: #202024; }
-.account-card:checked { background: #dcecff; border-color: #9bc8f7; color: #075fba; }
+window.zs-win { background: #f2f2f5; color: #1d1d1f; }
+.navigation { background: #ebebf0; padding: 12px 10px 10px; border-right: 1px solid #d9d9e0; }
+.nav-version { color: #7a7a84; font-size: 11px; font-weight: 600; padding: 0 6px 4px; }
+.account-card { background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 8px; color: #1d1d1f; }
+.account-card:hover { background: rgba(0,0,0,0.05); }
+.account-card:checked { background: #0a74da; color: #ffffff; }
 .account-name { font-size: 13px; font-weight: 700; }
-.account-subtitle { color: #77777d; font-size: 11px; }
-.navigation-arrow { background: transparent; border: 0; color: #77777d; padding: 5px; }
-.navigation-arrow:hover { background: #ededf0; }
-.nav-button { color: #333338; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 9px; min-height: 34px; font-weight: 550; }
-.nav-button:checked { color: #ffffff; background: #0878e8; border: 1px solid #0878e8; }
-.nav-title { color: #1d1d1f; font-size: 22px; font-weight: 800; padding: 10px 12px 3px; letter-spacing: .5px; }
-.nav-subtitle { color: #77777d; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; padding: 0 12px 18px; }
-.nav-section { color: #8a8a90; font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 14px 12px 5px; }
-.nav-button { color: #333338; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 9px 12px; min-height: 38px; font-weight: 550; }
-.nav-button:hover { color: #111114; background: #e6e6ea; }
-.nav-button:checked { color: #ffffff; background: #0878e8; border: 1px solid #0878e8; }
-.sidebar-footer { color: #88888e; font-size: 10px; padding: 12px; }
-.main-area { background: #ffffff; }
-.topbar { background: #ffffff; border-bottom: 1px solid #e7e7eb; padding: 16px 30px; }
-.topbar-title { color: #202024; font-size: 12px; font-weight: 750; letter-spacing: 1px; }
-.topbar-hint { color: #85858b; font-size: 11px; }
-.content { padding: 30px 34px; }
-.page-title { font-size: 29px; font-weight: 750; color: #1d1d1f; }
-.page-subtitle { color: #6e6e73; font-size: 13px; }
-.muted { color: #6e6e73; }
-.panel { background: #f5f5f7; border: 1px solid #e5e5e9; border-radius: 13px; padding: 19px; }
-.metric { font-size: 18px; font-weight: 650; color: #242428; }
-.action { background: #0878e8; color: #ffffff; border: 1px solid #0878e8; border-radius: 9px; padding: 9px 15px; font-weight: 600; }
-.action:hover { background: #0068d7; }
-.card-label { color: #77777d; font-size: 10px; font-weight: 750; letter-spacing: .8px; }
-section, .content separator { color: #e5e5e9; }
-scale trough { background: #dedee3; border-radius: 99px; min-height: 6px; }
-scale highlight { background: #0878e8; border-radius: 99px; }
-scale slider { background: #ffffff; border: 2px solid #0878e8; min-width: 16px; min-height: 16px; }
-switch:checked { background: #0878e8; }
-entry, searchentry { background: #e9e9ed; color: #222226; border: 1px solid #dedee3; border-radius: 8px; }
+.account-subtitle { color: #6e6e77; font-size: 11px; }
+.account-card:checked .account-subtitle { color: rgba(255,255,255,0.85); }
+.navigation-arrow { background: transparent; border: 0; color: #6e6e77; padding: 4px 6px; border-radius: 6px; }
+.navigation-arrow:hover { background: rgba(0,0,0,0.06); }
+.nav-section { color: #8a8a92; font-size: 10px; font-weight: 750; letter-spacing: 0.7px; padding: 10px 10px 3px; }
+.nav-button { color: #26262b; background: transparent; border: none; border-radius: 8px; padding: 5px 8px; min-height: 30px; font-weight: 500; font-size: 12.5px; }
+.nav-button:hover { background: rgba(0,0,0,0.055); }
+.nav-button:checked { color: #ffffff; background: #0a74da; font-weight: 600; }
+.nav-badge { border-radius: 6px; padding: 3px; min-width: 22px; min-height: 22px; color: #ffffff; }
+.bg-blue { background: #0a74da; }
+.bg-indigo { background: #5856d6; }
+.bg-red { background: #e03a3e; }
+.bg-amber { background: #d06b12; }
+.bg-slate { background: #63636c; }
+.bg-green { background: #26a244; }
+.bg-teal { background: #0c8e8a; }
+.nav-status { font-size: 11px; color: #7a7a84; }
+.nav-button:checked .nav-status { color: rgba(255,255,255,0.85); }
+.main-area { background: #f5f5f7; }
+.topbar { background: #f5f5f7; border-bottom: 1px solid #e2e2e8; padding: 10px 20px; }
+.topbar-title { color: #1d1d1f; font-size: 14px; font-weight: 700; }
+.topbar-hint { color: #7c7c85; font-size: 11.5px; }
+.content { padding: 22px 28px; }
+.page-title { font-size: 22px; font-weight: 750; color: #1d1d1f; }
+.page-subtitle { color: #6e6e76; font-size: 12.5px; }
+.muted { color: #6e6e76; }
+.panel { background: #ffffff; border: 1px solid #e3e3e9; border-radius: 12px; padding: 14px 16px; }
+.hero-card { background: #ffffff; border: 1px solid #e3e3e9; border-radius: 14px; padding: 18px 20px; }
+.hero-icon { background: #e5f0ff; color: #0a74da; border-radius: 12px; min-width: 48px; min-height: 48px; }
+.hero-title { font-size: 17px; font-weight: 750; }
+.version-pill { background: #e5f0ff; color: #0a74da; border-radius: 99px; padding: 2px 10px; font-size: 11px; font-weight: 650; }
+.group-card { background: #ffffff; border: 1px solid #e3e3e9; border-radius: 12px; padding: 0; }
+.group-row { padding: 11px 16px; border-bottom: 1px solid #ececf1; }
+.group-row-last { padding: 11px 16px; }
+.row-key { font-size: 13px; font-weight: 500; }
+.row-val { font-size: 12.5px; color: #6e6e77; font-family: monospace; }
+.storage-bar trough { background: #e6e6ec; border-radius: 99px; min-height: 7px; }
+.storage-bar progress { background: linear-gradient(to right, #0a74da 0%, #6f42c1 45%, #d06b12 72%, #26a244 100%); border-radius: 99px; min-height: 7px; }
+.metric { font-size: 16px; font-weight: 650; color: #242428; }
+.action { background: #0a74da; color: #ffffff; border: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; }
+.action:hover { background: #0662be; }
+.danger-btn { background: #ffffff; color: #c92a2a; border: 1px solid #e5b8b8; border-radius: 8px; padding: 6px 14px; font-weight: 600; }
+.danger-btn:hover { background: #fff5f5; }
+.card-label { color: #777780; font-size: 10px; font-weight: 750; letter-spacing: .7px; }
+.theme-choice { background: #ffffff; border: 2px solid #e2e2e8; border-radius: 12px; padding: 14px 22px; font-weight: 600; }
+.theme-choice:checked { border-color: #0a74da; background: #edf5ff; color: #0a74da; }
+scale trough { background: #dcdce2; border-radius: 99px; min-height: 6px; }
+scale highlight { background: #0a74da; border-radius: 99px; }
+switch:checked { background: #0a74da; }
+entry, searchentry { background: #e1e1e7; color: #1d1d1f; border: none; border-radius: 8px; }
 scrolledwindow { background: transparent; }
-""";
+
+window.zs-win.zenova-dark { background: #1e1e22; color: #f0f0f3; }
+.zenova-dark .navigation { background: #26262b; border-right-color: #383840; }
+.zenova-dark .nav-button { color: #e2e2e8; }
+.zenova-dark .nav-button:hover { background: rgba(255,255,255,0.08); }
+.zenova-dark .account-card { color: #f0f0f3; }
+.zenova-dark .account-subtitle, .zenova-dark .nav-version, .zenova-dark .topbar-hint, .zenova-dark .row-val, .zenova-dark .page-subtitle { color: #a0a0aa; }
+.zenova-dark .main-area, .zenova-dark .topbar { background: #1e1e22; border-color: #34343c; }
+.zenova-dark .topbar-title, .zenova-dark .page-title, .zenova-dark .metric { color: #f0f0f3; }
+.zenova-dark .panel, .zenova-dark .hero-card, .zenova-dark .group-card { background: #28282f; border-color: #3a3a43; }
+.zenova-dark .group-row { border-bottom-color: #363640; }
+.zenova-dark .hero-icon, .zenova-dark .version-pill { background: #1d3554; color: #6ab0ff; }
+.zenova-dark .danger-btn { background: #332023; color: #ff8a8a; border-color: #5c3137; }
+.zenova-dark .theme-choice { background: #28282f; border-color: #3d3d46; color: #f0f0f3; }
+.zenova-dark .theme-choice:checked { border-color: #4f9cf9; background: #1d3554; color: #8ec4ff; }
+.zenova-dark entry, .zenova-dark searchentry { background: #34343c; color: #f0f0f3; }
+"""
+
+
+def os_version_id() -> str:
+    for path in ("/etc/zenova-release", "/etc/os-release"):
+        try:
+            for line in Path(path).read_text().splitlines():
+                if line.startswith("VERSION_ID="):
+                    return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+    return "0.1"
+
+
+def cpu_summary() -> str:
+    model = platform.processor() or platform.machine()
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                model = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
+    mem = ""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                mem = f" · {round(kb / 1024 / 1024)} GB"
+                break
+    except (OSError, ValueError):
+        pass
+    return f"{model}{mem}"
+
+
+def real_user_info() -> tuple[str, str]:
+    pw = pwd.getpwuid(os.getuid())
+    full = (pw.pw_gecos.split(",")[0] or pw.pw_name).strip()
+    role = "Standard"
+    try:
+        sudo_members = set(grp.getgrnam("sudo").gr_mem)
+        if pw.pw_name in sudo_members or os.getuid() == 0:
+            role = "Admin"
+    except KeyError:
+        pass
+    return full, f"Local Account · {role}"
+
+
+def radio_state(kind: str) -> str:
+    try:
+        out = subprocess.run(["nmcli", "radio", kind], capture_output=True, text=True, timeout=2, check=False).stdout.strip().lower()
+        if out == "enabled":
+            return "On"
+        if out == "disabled":
+            return "Off"
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if kind == "bluetooth":
+        try:
+            out = subprocess.run(["rfkill", "list", "bluetooth"], capture_output=True, text=True, timeout=2, check=False).stdout.lower()
+            if "soft blocked: yes" in out:
+                return "Off"
+            if "soft blocked: no" in out:
+                return "On"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return ""
+
+
+def active_user_daemons() -> int:
+    try:
+        out = subprocess.run(
+            ["systemctl", "--user", "list-units", "--type=service", "--state=active", "--no-legend"],
+            capture_output=True, text=True, timeout=3, check=False,
+        ).stdout
+        return len([l for l in out.splitlines() if l.strip()])
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
 
 
 def read_mem_gib() -> str:
@@ -115,12 +233,26 @@ class ControlCenter(Gtk.Application):
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.window = Gtk.ApplicationWindow(application=self, title="Zenova Settings")
-        self.window.set_default_size(960, 640)
-        self.window.set_size_request(640, 480)
+        self.window.add_css_class("zs-win")
+        self.window.set_default_size(980, 650)
+        self.window.set_size_request(680, 500)
 
-        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._iface = Gio.Settings.new("org.gnome.desktop.interface")
+        def sync_theme(*_):
+            if self._iface.get_string("color-scheme") == "prefer-dark":
+                self.window.add_css_class("zenova-dark")
+            else:
+                self.window.remove_css_class("zenova-dark")
+        sync_theme()
+        self._iface.connect("changed::color-scheme", sync_theme)
+
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         nav.add_css_class("navigation")
-        nav.set_size_request(170, -1)
+        nav.set_size_request(210, -1)
+
+        ver_label = Gtk.Label(label=f"Zenova {os_version_id()}", xalign=1.0)
+        ver_label.add_css_class("nav-version")
+        nav.append(ver_label)
 
         # Search is deliberately the first sidebar item, followed by the account card.
         self.nav_search = Gtk.SearchEntry()
@@ -188,10 +320,11 @@ class ControlCenter(Gtk.Application):
         avatar.set_pixel_size(38)
         account_row.append(avatar)
         account_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        account_name = Gtk.Label(label="Google Account")
+        user_full, user_role = real_user_info()
+        account_name = Gtk.Label(label=user_full)
         account_name.set_xalign(0)
         account_name.add_css_class("account-name")
-        account_hint = Gtk.Label(label="Sign in or manage account")
+        account_hint = Gtk.Label(label=user_role)
         account_hint.set_xalign(0)
         account_hint.add_css_class("account-subtitle")
         account_labels.append(account_name)
@@ -225,15 +358,39 @@ class ControlCenter(Gtk.Application):
             button = Gtk.ToggleButton()
             button.add_css_class("nav-button")
             button.set_halign(Gtk.Align.FILL)
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
+            badge_colors = {
+                "wifi": "bg-blue", "bluetooth": "bg-blue", "network": "bg-blue",
+                "battery": "bg-green", "general": "bg-slate", "appearance": "bg-indigo",
+                "displays": "bg-blue", "sound": "bg-red", "notifications": "bg-red",
+                "privacy-security": "bg-blue", "users-groups": "bg-teal",
+                "software-update": "bg-amber", "desktop-dock": "bg-indigo",
+                "wallpaper": "bg-teal", "keyboard": "bg-slate", "mouse": "bg-slate",
+                "trackpad": "bg-slate", "printers-scanners": "bg-slate",
+            }
+            badge = Gtk.Box()
+            badge.add_css_class("nav-badge")
+            badge.add_css_class(badge_colors.get(name, "bg-slate"))
+            badge.set_valign(Gtk.Align.CENTER)
             icon = Gtk.Image.new_from_icon_name(icon_name)
-            icon.set_pixel_size(20)
-            row.append(icon)
+            icon.set_pixel_size(14)
+            icon.set_halign(Gtk.Align.CENTER)
+            icon.set_valign(Gtk.Align.CENTER)
+            icon.set_hexpand(True)
+            icon.set_vexpand(True)
+            badge.append(icon)
+            row.append(badge)
             label = Gtk.Label(label=title)
             label.set_xalign(0)
             label.set_hexpand(True)
             label.set_ellipsize(Pango.EllipsizeMode.END)
             row.append(label)
+            if name in ("wifi", "bluetooth"):
+                st = radio_state(name)
+                if st:
+                    st_lbl = Gtk.Label(label=st)
+                    st_lbl.add_css_class("nav-status")
+                    row.append(st_lbl)
             button.set_child(row)
             button.connect("toggled", self.on_nav, name)
             self.nav_buttons[name] = button
@@ -260,11 +417,14 @@ class ControlCenter(Gtk.Application):
         forward.connect("clicked", lambda _button: self.navigate_history(1))
         topbar.append(back)
         topbar.append(forward)
-        self.page_title_label = Gtk.Label(label="Google Account")
+        self.page_title_label = Gtk.Label(label="General")
         self.page_title_label.add_css_class("topbar-title")
         self.page_title_label.set_hexpand(True)
-        self.page_title_label.set_xalign(0.5)
+        self.page_title_label.set_xalign(0.0)
         topbar.append(self.page_title_label)
+        host_hint = Gtk.Label(label=socket.gethostname())
+        host_hint.add_css_class("topbar-hint")
+        topbar.append(host_hint)
         main.append(topbar)
         main.append(self.stack)
 
@@ -275,14 +435,14 @@ class ControlCenter(Gtk.Application):
         try:
             shell.set_position(int(saved.read_text()))
         except (OSError, ValueError):
-            shell.set_position(210)
+            shell.set_position(225)
         shell.connect("notify::position", lambda paned, _p: saved.write_text(str(paned.get_position())))
         self.window.set_child(shell)
-        self.navigation_history = ["google-account"]
+        self.navigation_history = ["general"]
         self.navigation_history_index = 0
         self._history_navigation = False
-        self.nav_buttons["google-account"].set_active(True)
-        self.stack.set_visible_child_name("google-account")
+        self.nav_buttons["general"].set_active(True)
+        self.stack.set_visible_child_name("general")
         self.window.present()
 
     def on_nav(self, button, name):
@@ -332,12 +492,7 @@ class ControlCenter(Gtk.Application):
         if name == "battery":
             return self.external_settings_page(title, "Review power status and available power options.", "power")
         if name == "general":
-            return self.info_page(title, "General information about this Zenova installation.", [
-                ("Operating system", os_name()),
-                ("Kernel", platform.release()),
-                ("Architecture", platform.machine()),
-                ("Memory", read_mem_gib()),
-            ])
+            return self.general_page()
         if name == "accessibility":
             return self.external_settings_page(title, "Configure the accessibility features built into Zenova.", "universal-access")
         if name == "appearance":
@@ -498,15 +653,151 @@ class ControlCenter(Gtk.Application):
             box.append(self.card(key, value))
         return box
 
+    def general_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.add_css_class("content")
+
+        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        hero.add_css_class("hero-card")
+        icon_box = Gtk.Box()
+        icon_box.add_css_class("hero-icon")
+        icon_box.set_valign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name("computer-symbolic")
+        icon.set_pixel_size(26)
+        icon.set_halign(Gtk.Align.CENTER)
+        icon.set_valign(Gtk.Align.CENTER)
+        icon.set_hexpand(True)
+        icon.set_vexpand(True)
+        icon_box.append(icon)
+        hero_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        title_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        ht = Gtk.Label(label=f"Zenova OS {os_version_id()}", xalign=0)
+        ht.add_css_class("hero-title")
+        pill = Gtk.Label(label="Debian 13 Trixie")
+        pill.add_css_class("version-pill")
+        title_row.append(ht)
+        title_row.append(pill)
+        hs = Gtk.Label(label="Manage your system configuration, packages, storage, and startup behavior.", xalign=0, wrap=True)
+        hs.add_css_class("page-subtitle")
+        hero_text.append(title_row)
+        hero_text.append(hs)
+        hero.append(icon_box)
+        hero.append(hero_text)
+        box.append(hero)
+
+        spec_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        spec_card.add_css_class("group-card")
+        specs = [
+            ("Hostname", socket.gethostname()),
+            ("Linux Kernel", platform.release()),
+            ("Processor & Memory", cpu_summary()),
+        ]
+        for idx, (k, v) in enumerate(specs):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.add_css_class("group-row" if idx < len(specs) - 1 else "group-row-last")
+            kl = Gtk.Label(label=k, xalign=0, hexpand=True)
+            kl.add_css_class("row-key")
+            vl = Gtk.Label(label=v, xalign=1)
+            vl.add_css_class("row-val")
+            row.append(kl)
+            row.append(vl)
+            spec_card.append(row)
+        box.append(spec_card)
+
+        mid_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        mid_card.add_css_class("group-card")
+
+        upd_btn = Gtk.Button(has_frame=False)
+        upd_btn.add_css_class("group-row")
+        upd_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        upd_badge = Gtk.Box()
+        upd_badge.add_css_class("nav-badge")
+        upd_badge.add_css_class("bg-amber")
+        upd_badge.append(Gtk.Image.new_from_icon_name("software-update-available-symbolic"))
+        upd_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        upd_txt.append(Gtk.Label(label="Software Update", xalign=0))
+        upd_sub = Gtk.Label(label="Check for Zenova OS and Debian package updates", xalign=0)
+        upd_sub.add_css_class("page-subtitle")
+        upd_txt.append(upd_sub)
+        upd_row.append(upd_badge)
+        upd_row.append(upd_txt)
+        upd_row.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        upd_btn.set_child(upd_row)
+        upd_btn.connect("clicked", lambda *_: self.nav_buttons["software-update"].set_active(True))
+        mid_card.append(upd_btn)
+
+        usage = shutil.disk_usage("/")
+        free_gb = usage.free / 1_000_000_000
+        total_gb = usage.total / 1_000_000_000
+        used_frac = (usage.total - usage.free) / usage.total if usage.total else 0.0
+        stor_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        stor_box.add_css_class("group-row")
+        stor_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        stor_top.append(Gtk.Image.new_from_icon_name("drive-harddisk-symbolic"))
+        stor_top.append(Gtk.Label(label="Storage", xalign=0, hexpand=True))
+        stor_val = Gtk.Label(label=f"{free_gb:.1f} GB free of {total_gb:.0f} GB", xalign=1)
+        stor_val.add_css_class("page-subtitle")
+        stor_top.append(stor_val)
+        bar = Gtk.ProgressBar(fraction=used_frac)
+        bar.add_css_class("storage-bar")
+        stor_box.append(stor_top)
+        stor_box.append(bar)
+        mid_card.append(stor_box)
+
+        daemon_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        daemon_row.add_css_class("group-row-last")
+        daemon_row.append(Gtk.Image.new_from_icon_name("preferences-system-symbolic"))
+        daemon_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        daemon_txt.append(Gtk.Label(label="Login Items & Daemons", xalign=0))
+        d_sub = Gtk.Label(label=f"{active_user_daemons()} systemd user services active", xalign=0)
+        d_sub.add_css_class("page-subtitle")
+        daemon_txt.append(d_sub)
+        daemon_row.append(daemon_txt)
+        mid_card.append(daemon_row)
+        box.append(mid_card)
+
+        reset_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        reset_card.add_css_class("panel")
+        reset_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        reset_txt.append(Gtk.Label(label="Transfer or Reset", xalign=0))
+        r_sub = Gtk.Label(label="Factory resets must be run from a Zenova live USB so your mounted system disk is never touched.", xalign=0, wrap=True)
+        r_sub.add_css_class("page-subtitle")
+        reset_txt.append(r_sub)
+        reset_btn = Gtk.Button(label="Reset Info…")
+        reset_btn.add_css_class("danger-btn")
+        reset_btn.set_valign(Gtk.Align.CENTER)
+        def show_reset_info(*_):
+            dlg = Gtk.AlertDialog(message="To reset Zenova OS safely, boot from the Zenova live USB and run Zenova Setup. Active system disks are never erased while running.")
+            dlg.show(self.window)
+        reset_btn.connect("clicked", show_reset_info)
+        reset_card.append(reset_txt)
+        reset_card.append(reset_btn)
+        box.append(reset_card)
+        return box
+
     def appearance_page(self):
         box = self.page(
             "Appearance",
-            "Choose a Zenova wallpaper. Automatic mode follows the local time: dawn, daytime, sunset and night.",
+            "Choose Light or Dark mode and a Zenova blue/silver wave wallpaper.",
         )
-        box.append(self.card("Desktop style", "Zenova dark glass theme with a floating application dock"))
+        mode_label = Gtk.Label(label="Theme Mode", xalign=0)
+        mode_label.add_css_class("metric")
+        box.append(mode_label)
+        mode_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        iface = Gio.Settings.new("org.gnome.desktop.interface")
+        is_dark = iface.get_string("color-scheme") == "prefer-dark"
+        light_btn = Gtk.ToggleButton(label="Light", active=not is_dark)
+        light_btn.add_css_class("theme-choice")
+        dark_btn = Gtk.ToggleButton(label="Dark", active=is_dark, group=light_btn)
+        dark_btn.add_css_class("theme-choice")
+        light_btn.connect("toggled", lambda b: b.get_active() and iface.set_string("color-scheme", "default"))
+        dark_btn.connect("toggled", lambda b: b.get_active() and iface.set_string("color-scheme", "prefer-dark"))
+        mode_row.append(light_btn)
+        mode_row.append(dark_btn)
+        box.append(mode_row)
         title = Gtk.Label(label="Wallpaper")
         title.set_xalign(0)
-        title.add_css_class("page-title")
+        title.add_css_class("metric")
         box.append(title)
         choices = Gtk.FlowBox()
         choices.set_selection_mode(Gtk.SelectionMode.NONE)

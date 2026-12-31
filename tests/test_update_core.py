@@ -36,6 +36,18 @@ class UpdateCoreTests(unittest.TestCase):
             with self.assertRaises(URLError):
                 CORE.fetch_release_json(request)
 
+    def test_file_sha256_and_5gib_cap(self):
+        import tempfile
+        self.assertEqual(CORE.MAX_OS_PACKAGE_BYTES, 5 * 1024 * 1024 * 1024)
+        self.assertEqual(CORE.human_size(2_500_000_000), "2.50 GB")
+        payload = b"zenova streaming update"
+        with tempfile.NamedTemporaryFile() as fh:
+            fh.write(payload)
+            fh.flush()
+            digest = hashlib.sha256(payload).hexdigest()
+            self.assertTrue(CORE.verify_sha256_file(fh.name, digest))
+            self.assertFalse(CORE.verify_sha256_file(fh.name, "0" * 64))
+
 
 if __name__ == "__main__":
     unittest.main()

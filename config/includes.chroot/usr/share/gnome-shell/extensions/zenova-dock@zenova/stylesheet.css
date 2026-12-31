@@ -1,0 +1,60 @@
+.zenova-dock-bar {
+  background-color: rgba(244, 246, 250, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 18px;
+  padding: 6px 10px;
+  box-shadow: 0 8px 28px rgba(10, 22, 42, 0.24);
+  spacing: 6px;
+}
+.zenova-dock-bar.zd-dark {
+  background-color: rgba(34, 36, 44, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+}
+.zd-item {
+  border-radius: 12px;
+  padding: 4px;
+  background-color: transparent;
+}
+.zd-item:hover {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+.zd-dark .zd-item:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+.zd-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background-color: #1f2430;
+  margin-top: 2px;
+}
+.zd-dark .zd-dot {
+  background-color: #f0f2f8;
+}
+.zd-dot-hidden {
+  background-color: transparent;
+}
+.zd-sep {
+  width: 1px;
+  background-color: rgba(20, 26, 36, 0.20);
+  margin: 6px 4px;
+}
+.zd-dark .zd-sep {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+.zd-tooltip {
+  background-color: rgba(248, 250, 253, 0.94);
+  color: #1a1d24;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 9.5pt;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.zd-tooltip.zd-dark {
+  background-color: rgba(34, 36, 44, 0.94);
+  color: #f2f4f8;
+  border-color: rgba(255, 255, 255, 0.14);
+}

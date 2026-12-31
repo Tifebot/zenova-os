@@ -1,3 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#102c50"/><stop offset=".55" stop-color="#246a86"/><stop offset="1" stop-color="#61b9ba"/></linearGradient><radialGradient id="g"><stop stop-color="#c4f3e9" stop-opacity=".72"/><stop offset="1" stop-color="#61b9ba" stop-opacity="0"/></radialGradient></defs>
-<rect width="1920" height="1080" fill="url(#b)"/><circle cx="1450" cy="380" r="520" fill="url(#g)"/><circle cx="1450" cy="380" r="290" fill="none" stroke="#d7fff5" stroke-opacity=".2" stroke-width="2"/><circle cx="1450" cy="380" r="390" fill="none" stroke="#d7fff5" stroke-opacity=".12" stroke-width="2"/><path d="M0 820 C430 690 650 930 1040 790 S1570 690 1920 810 V1080 H0Z" fill="#0b2441" opacity=".56"/><text x="150" y="450" fill="#f1fffc" font-family="sans-serif" font-size="82" font-weight="700" letter-spacing="8">ZENOVA</text><text x="158" y="510" fill="#c6f3ee" font-family="sans-serif" font-size="24" letter-spacing="5">A NEW ERA OF COMPUTING</text></svg>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#c8d4df"/>
+      <stop offset="32%" stop-color="#e3eaf1"/>
+      <stop offset="65%" stop-color="#9cb2c6"/>
+      <stop offset="100%" stop-color="#1d3556"/>
+    </linearGradient>
+    <radialGradient id="mist" cx="18%" cy="18%" r="60%">
+      <stop offset="0%" stop-color="#f6f9fc" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#d2dce6" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7c96b0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="w1" x1="0" y1="0" x2="1" y2="0.9">
+      <stop offset="0%" stop-color="#bfd0de"/>
+      <stop offset="42%" stop-color="#8da7be"/>
+      <stop offset="100%" stop-color="#5d7994"/>
+    </linearGradient>
+    <linearGradient id="w2" x1="0" y1="0.1" x2="1" y2="0.85">
+      <stop offset="0%" stop-color="#94acc2"/>
+      <stop offset="45%" stop-color="#5d7f9c"/>
+      <stop offset="100%" stop-color="#2c4f72"/>
+    </linearGradient>
+    <linearGradient id="w3" x1="0" y1="0" x2="0.95" y2="1">
+      <stop offset="0%" stop-color="#6b8fad"/>
+      <stop offset="38%" stop-color="#3a658a"/>
+      <stop offset="100%" stop-color="#173454"/>
+    </linearGradient>
+    <linearGradient id="w4" x1="0.05" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#4e799e"/>
+      <stop offset="45%" stop-color="#1f4e78"/>
+      <stop offset="100%" stop-color="#0f2746"/>
+    </linearGradient>
+    <linearGradient id="w5" x1="0" y1="0.2" x2="1" y2="0.9">
+      <stop offset="0%" stop-color="#1e466e"/>
+      <stop offset="55%" stop-color="#16375e"/>
+      <stop offset="100%" stop-color="#0c1f38"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f2f6fa" stop-opacity="0.78"/>
+      <stop offset="45%" stop-color="#bfd6e8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#6c99bd" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#mist)"/>
+  <ellipse cx="1480" cy="240" rx="680" ry="260" fill="#f1f5f9" opacity="0.35" filter="url(#soft)"/>
+  <path d="M-40 315 C260 155, 620 445, 980 415 C1320 385, 1610 190, 1980 235 L1980 1120 L-40 1120 Z" fill="url(#w1)"/>
+  <path d="M-40 315 C260 155, 620 445, 980 415 C1320 385, 1610 190, 1980 235" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <path d="M-40 430 C280 285, 610 560, 1020 515 C1380 475, 1660 285, 1980 345 L1980 1120 L-40 1120 Z" fill="url(#w2)"/>
+  <path d="M-40 430 C280 285, 610 560, 1020 515 C1380 475, 1660 285, 1980 345" fill="none" stroke="url(#rim)" stroke-width="4" opacity="0.85"/>
+  <path d="M-40 590 C310 385, 690 660, 1110 595 C1460 540, 1710 390, 1980 440 L1980 1120 L-40 1120 Z" fill="url(#w3)"/>
+  <path d="M-40 590 C310 385, 690 660, 1110 595 C1460 540, 1710 390, 1980 440" fill="none" stroke="url(#rim)" stroke-width="3" opacity="0.55"/>
+  <path d="M-40 760 C340 580, 740 830, 1210 725 C1540 652, 1750 515, 1980 540 L1980 1120 L-40 1120 Z" fill="url(#w4)"/>
+  <path d="M-40 885 C400 740, 820 940, 1340 825 C1630 762, 1810 660, 1980 680 L1980 1120 L-40 1120 Z" fill="url(#w5)"/>
+</svg>

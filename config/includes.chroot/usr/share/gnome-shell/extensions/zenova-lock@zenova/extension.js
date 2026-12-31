@@ -1,6 +1,19 @@
-// Restyles GNOME Shell's lock screen. Uses private UnlockDialog fields (checked against GNOME 48).
+// Restyles GNOME Shell's lock screen to match Zenova's design. Checked against GNOME 48.
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {getDefault as getSystemActions} from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+function hasFingerprintReader() {
+    try {
+        const [ok, out] = GLib.spawn_command_line_sync('fprintd-list ' + GLib.get_user_name());
+        return ok && /#0:|right-|left-|finger/i.test(new TextDecoder().decode(out));
+    } catch {
+        return false;
+    }
+}
 
 export default class ZenovaLock extends Extension {
     enable() {
@@ -9,11 +22,23 @@ export default class ZenovaLock extends Extension {
     }
 
     disable() {
-        // Stays enabled while locked (see session-modes), so this runs only when switched off.
         if (this._shieldId)
             Main.screenShield.disconnect(this._shieldId);
         this._shieldId = 0;
         this._restore();
+    }
+
+    _powerBtn(iconName, label, action) {
+        const box = new St.BoxLayout({vertical: true, x_align: Clutter.ActorAlign.CENTER, style: 'spacing: 4px;'});
+        const btn = new St.Button({
+            style_class: 'zl-power-btn',
+            child: new St.Icon({icon_name: iconName, icon_size: 18}),
+            reactive: true,
+        });
+        btn.connect('clicked', action);
+        box.add_child(btn);
+        box.add_child(new St.Label({text: label, style_class: 'zl-power-label', x_align: Clutter.ActorAlign.CENTER}));
+        return box;
     }
 
     _apply() {
@@ -23,19 +48,46 @@ export default class ZenovaLock extends Extension {
         this._restore();
         this._dialog = dialog;
         const height = Main.layoutManager.primaryMonitor.height;
+        const width = Main.layoutManager.primaryMonitor.width;
         const clock = dialog._clock;
         clock.set_child_below_sibling(clock._date, clock._time);
-        clock.translation_y = -Math.round(height * 0.18);
-        dialog._promptBox.translation_y = Math.round(height * 0.22);
+        clock.translation_y = -Math.round(height * 0.20);
+        dialog._promptBox.translation_y = Math.round(height * 0.24);
         dialog.add_style_class_name('zenova-lock');
+
+        const actions = getSystemActions();
+        this._switchBtn = new St.Button({
+            style_class: 'zl-switch-pill',
+            label: '⇄  Switch User',
+            reactive: true,
+        });
+        this._switchBtn.connect('clicked', () => actions.activateSwitchUser());
+        this._switchBtn.set_position(24, height - 62);
+        dialog.add_child(this._switchBtn);
+
+        this._powerBox = new St.BoxLayout({style_class: 'zl-power-row', reactive: true});
+        this._powerBox.add_child(this._powerBtn('weather-clear-night-symbolic', 'Sleep', () => actions.activateSuspend()));
+        this._powerBox.add_child(this._powerBtn('view-refresh-symbolic', 'Restart', () => actions.activateRestart()));
+        this._powerBox.add_child(this._powerBtn('system-shutdown-symbolic', 'Shut Down', () => actions.activatePowerOff()));
+        const [, pw] = this._powerBox.get_preferred_width(-1);
+        this._powerBox.set_position(width - pw - 26, height - 80);
+        dialog.add_child(this._powerBox);
+
+        this._hintLabel = new St.Label({
+            text: hasFingerprintReader() ? 'Fingerprint or Enter Password' : 'Enter Password',
+            style_class: 'zl-hint',
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        dialog._promptBox.add_child(this._hintLabel);
+
         this._adjustmentId = dialog._adjustment.connect('notify::value', () => this._blur());
         this._destroyId = dialog.connect('destroy', () => {
             this._dialog = null;
+            this._switchBtn = this._powerBox = this._hintLabel = null;
         });
         this._blur();
     }
 
-    // Clear wallpaper on the clock page, blurred as the password box appears.
     _blur() {
         const progress = this._dialog._adjustment.value;
         for (const widget of this._dialog._backgroundGroup) {
@@ -53,6 +105,10 @@ export default class ZenovaLock extends Extension {
         this._dialog = null;
         dialog._adjustment.disconnect(this._adjustmentId);
         dialog.disconnect(this._destroyId);
+        this._switchBtn?.destroy();
+        this._powerBox?.destroy();
+        this._hintLabel?.destroy();
+        this._switchBtn = this._powerBox = this._hintLabel = null;
         dialog._clock.set_child_below_sibling(dialog._clock._time, dialog._clock._date);
         dialog._clock.translation_y = 0;
         dialog._promptBox.translation_y = 0;

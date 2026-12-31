@@ -1,2 +1,5 @@
 [Default Applications]
 inode/directory=org.zenova.Files.desktop
+x-scheme-handler/http=org.zenova.Browser.desktop
+x-scheme-handler/https=org.zenova.Browser.desktop
+text/html=org.zenova.Browser.desktop

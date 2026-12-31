@@ -223,7 +223,7 @@ class TestTest2InstallerAndUpdater(unittest.TestCase):
         self.assertIn('"--only-upgrade"', source)
         self.assertIn("pinned_specs(apt_updates)", source)
         self.assertIn("parse_upgrade_lines(simulation.stdout)", source)
-        self.assertIn("verify_sha256(payload, component[\"digest\"])", source)
+        self.assertIn("verify_sha256_file(package_path, component[\"digest\"])", source)
         self.assertNotIn("trusted=yes", source)
 
 

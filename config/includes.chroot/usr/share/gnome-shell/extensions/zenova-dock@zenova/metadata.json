@@ -1,0 +1,6 @@
+{
+  "uuid": "zenova-dock@zenova",
+  "name": "Zenova Dock",
+  "description": "Floating macOS-style frosted dock with running dots, divider, and Trash.",
+  "shell-version": ["48"]
+}

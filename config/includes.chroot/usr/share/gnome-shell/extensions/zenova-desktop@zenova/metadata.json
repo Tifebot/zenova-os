@@ -1,0 +1,6 @@
+{
+  "uuid": "zenova-desktop@zenova",
+  "name": "Zenova Desktop Widgets & Icons",
+  "description": "Live Calendar and System widgets plus desktop drive and folder icons.",
+  "shell-version": ["48"]
+}

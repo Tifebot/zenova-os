@@ -14,7 +14,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
-from update_core import friendly_error, human_size, is_newer_version, verify_sha256
+from update_core import MAX_OS_PACKAGE_BYTES, friendly_error, human_size, is_newer_version, verify_sha256_file
 
 OS_BASE = "https://github.com/Tifebot/zenova-os/releases/download/zenova-os-update/"
 OS_KEY = "/usr/share/zenova/update-key.gpg"
@@ -440,22 +440,27 @@ class ZenovaUpdater(Gtk.Application):
             apt_updates = [item for item in chosen if item.get("kind") == "apt"]
             if component:
                 request = urllib.request.Request(component["url"], headers={"User-Agent": "Zenova-Update-Manager"})
-                with urllib.request.urlopen(request, timeout=60) as response:
-                    total = int(response.headers.get("Content-Length") or 0)
-                    payload = b""
-                    while len(payload) <= 20 * 1024 * 1024 and (chunk := response.read(16384)):
-                        payload += chunk
-                        if total:
-                            done = min(1.0, len(payload) / total)
-                            GLib.idle_add(self.set_progress, done,
-                                          f"Downloading… {done:.0%} of {human_size(total)}")
-                if len(payload) > 20 * 1024 * 1024:
-                    raise ValueError("The Zenova component package exceeds the 20 MiB safety limit.")
-                if not verify_sha256(payload, component["digest"]):
-                    raise ValueError("The Zenova package failed SHA-256 verification; it was not installed.")
+                downloaded = 0
                 with tempfile.NamedTemporaryFile(prefix="zenova-components-", suffix=".deb", delete=False) as package:
-                    package.write(payload)
                     package_path = package.name
+                    with urllib.request.urlopen(request, timeout=300) as response:
+                        total = int(response.headers.get("Content-Length") or 0)
+                        if total > MAX_OS_PACKAGE_BYTES:
+                            raise ValueError("The Zenova component package exceeds the 5 GiB safety limit.")
+                        last_reported = -1.0
+                        while chunk := response.read(256 * 1024):
+                            downloaded += len(chunk)
+                            if downloaded > MAX_OS_PACKAGE_BYTES:
+                                raise ValueError("The Zenova component package exceeds the 5 GiB safety limit.")
+                            package.write(chunk)
+                            if total:
+                                done = min(1.0, downloaded / total)
+                                if done - last_reported >= 0.005 or done >= 1.0:
+                                    last_reported = done
+                                    GLib.idle_add(self.set_progress, done,
+                                                  f"Downloading… {done:.0%} of {human_size(total)}")
+                if not verify_sha256_file(package_path, component["digest"]):
+                    raise ValueError("The Zenova package failed SHA-256 verification; it was not installed.")
                 GLib.idle_add(self.set_progress, 0.0, "Installing…")
                 code, output = self.run_apt(
                     ["pkexec", "apt-get", "install", "-y", "--no-remove", "--no-install-recommends", package_path])

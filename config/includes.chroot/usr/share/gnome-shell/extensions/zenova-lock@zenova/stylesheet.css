@@ -1,7 +1,44 @@
-.zenova-lock .unlock-dialog-clock-date { font-size: 18pt; font-weight: 600; }
-.zenova-lock .unlock-dialog-clock-time { font-size: 92pt; font-weight: 700; }
+.zenova-lock .unlock-dialog-clock-date { font-size: 15pt; font-weight: 600; color: rgba(255,255,255,0.95); }
+.zenova-lock .unlock-dialog-clock-time { font-size: 76pt; font-weight: 700; color: #ffffff; }
 .zenova-lock .unlock-dialog-clock-hint { font-size: 10pt; }
-.zenova-lock .user-widget.vertical .user-icon { width: 112px; height: 112px; border-radius: 99px; }
-.zenova-lock .user-widget.vertical .user-icon StIcon { icon-size: 112px; }
-.zenova-lock .user-widget.vertical .user-widget-label { font-size: 17pt; font-weight: 400; color: #ffffff; }
-.zenova-lock StEntry.login-dialog-prompt-entry { width: 15em; border-radius: 99px !important; padding: 10px 18px; border: none !important; box-shadow: none !important; color: #ffffff; background-color: rgba(255,255,255,0.32) !important; }
+.zenova-lock .user-widget.vertical .user-icon { width: 88px; height: 88px; border-radius: 99px; border: 2px solid rgba(255,255,255,0.75); }
+.zenova-lock .user-widget.vertical .user-icon StIcon { icon-size: 88px; }
+.zenova-lock .user-widget.vertical .user-widget-label { font-size: 13pt; font-weight: 600; color: #ffffff; }
+.zenova-lock StEntry.login-dialog-prompt-entry {
+  width: 15em;
+  border-radius: 99px !important;
+  padding: 9px 18px;
+  border: 1px solid rgba(255,255,255,0.45) !important;
+  box-shadow: none !important;
+  color: #ffffff;
+  background-color: rgba(255,255,255,0.24) !important;
+}
+.zl-hint {
+  font-size: 9.5pt;
+  color: rgba(255,255,255,0.86);
+  margin-top: 6px;
+}
+.zl-switch-pill {
+  background-color: rgba(255,255,255,0.18);
+  border: 1px solid rgba(255,255,255,0.38);
+  border-radius: 99px;
+  color: #ffffff;
+  padding: 6px 14px;
+  font-size: 9.5pt;
+  font-weight: 600;
+}
+.zl-switch-pill:hover { background-color: rgba(255,255,255,0.28); }
+.zl-power-row { spacing: 18px; }
+.zl-power-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 99px;
+  background-color: rgba(255,255,255,0.18);
+  border: 1px solid rgba(255,255,255,0.36);
+  color: #ffffff;
+}
+.zl-power-btn:hover { background-color: rgba(255,255,255,0.30); }
+.zl-power-label {
+  font-size: 8.5pt;
+  color: rgba(255,255,255,0.88);
+}

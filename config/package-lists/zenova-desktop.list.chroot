@@ -70,6 +70,7 @@ libfuse2t64
 fuse3
 python3-gi
 gir1.2-gtk-4.0
+libwebkitgtk-6.0-4
 pipewire-pulse
 pavucontrol
 blueman

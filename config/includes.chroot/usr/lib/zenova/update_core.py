@@ -19,6 +19,9 @@ def is_newer_version(candidate: str, installed: str) -> bool:
     return result.returncode == 0
 
 
+MAX_OS_PACKAGE_BYTES = 5 * 1024 * 1024 * 1024  # 5 GiB safety ceiling
+
+
 def verify_sha256(payload: bytes, expected: str) -> bool:
     """Verify bytes against a raw SHA-256 digest or a sha256: prefixed digest."""
     expected = expected.strip().lower()
@@ -27,6 +30,20 @@ def verify_sha256(payload: bytes, expected: str) -> bool:
     if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected):
         return False
     return hashlib.sha256(payload).hexdigest() == expected
+
+
+def verify_sha256_file(path: str, expected: str) -> bool:
+    """Stream-verify a file on disk against a raw or sha256:-prefixed SHA-256 digest."""
+    expected = expected.strip().lower()
+    if expected.startswith("sha256:"):
+        expected = expected.split(":", 1)[1]
+    if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected):
+        return False
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest() == expected
 
 
 def fetch_release_json(request: urllib.request.Request) -> dict:
@@ -62,4 +79,6 @@ def friendly_error(text: str) -> str:
 
 
 def human_size(size: int) -> str:
+    if size >= 1_000_000_000:
+        return f"{size / 1_000_000_000:.2f} GB"
     return f"{size / 1_000_000:.1f} MB" if size >= 1_000_000 else f"{max(1, round(size / 1000))} KB" if size else ""

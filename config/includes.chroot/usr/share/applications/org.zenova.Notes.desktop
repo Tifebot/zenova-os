@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Notes
+Comment=Write notes and checklists
+Exec=zenova-notes
+Icon=accessories-text-editor
+Terminal=false
+Type=Application
+Categories=Utility;Office;
+StartupWMClass=org.zenova.Notes

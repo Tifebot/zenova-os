@@ -31,7 +31,7 @@ export class MenuBar {
             style_class: 'system-status-icon zc-logo'}), [
             ['About This Computer', launch('zenova-control-center.desktop')], null,
             ['System Settings…', launch('zenova-control-center.desktop')],
-            ['App Store…', launch('org.gnome.Software.desktop')], null,
+            ['App Store…', launch('org.zenova.Store.desktop')], null,
             ['Force Quit App', win(w => w.kill())], null,
             ['Sleep', () => actions.activateSuspend()],
             ['Restart…', () => actions.activateRestart()],

@@ -5,15 +5,15 @@ document-font-name='Inter 10'
 monospace-font-name='Monospace 10'
 icon-theme='WhiteSur-dark'
 cursor-theme='WhiteSur-cursors'
-color-scheme='prefer-dark'
+color-scheme='default'
 enable-animations=true
 
 [org/gnome/desktop/wm/preferences]
 button-layout='close,minimize,maximize:'
 
 [org/gnome/shell]
-enabled-extensions=['zenova-control@zenova', 'zenova-lock@zenova', 'dash2dock-lite@icedman.github.com', 'blur-my-shell@aunetx', 'ubuntu-appindicators@ubuntu.com']
-favorite-apps=['org.zenova.Files.desktop', 'firefox-esr.desktop', 'org.gnome.Terminal.desktop', 'zenova-control-center.desktop', 'org.gnome.Software.desktop', 'zenova-launchpad.desktop']
+enabled-extensions=['zenova-control@zenova', 'zenova-dock@zenova', 'zenova-desktop@zenova', 'zenova-lock@zenova', 'blur-my-shell@aunetx', 'ubuntu-appindicators@ubuntu.com']
+favorite-apps=['org.zenova.Files.desktop', 'org.gnome.Terminal.desktop', 'org.zenova.Browser.desktop', 'org.zenova.Code.desktop', 'org.zenova.Store.desktop', 'zenova-control-center.desktop']
 
 [org/gnome/shell/extensions/dash2dock-lite]
 animate-icons=true
@@ -26,8 +26,8 @@ animation-magnify=0.25
 animation-fps=0
 animation-bounce-height=0.55
 icon-size=40.0
-background-color=(0.0,0.0,0.0,0.38)
-border-radius=14.0
+background-color=(0.95,0.96,0.98,0.75)
+border-radius=16.0
 dock-padding=0.3
 icon-spacing=0.3
 trash-icon=true
@@ -37,6 +37,11 @@ show-in-lock-screen=true
 
 [org/gnome/shell/extensions/blur-my-shell/lockscreen]
 blur=false
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/zenova.svg'
+picture-uri-dark='file:///usr/share/backgrounds/zenova-night.svg'
+picture-options='zoom'
 
 [org/gnome/desktop/screensaver]
 picture-uri='file:///usr/share/backgrounds/zenova.svg'

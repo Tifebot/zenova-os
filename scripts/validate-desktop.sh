@@ -50,7 +50,8 @@ done
 
 grep -Fq "button-layout='close,minimize,maximize:'" "$dconf"
 grep -Fq "animation-magnify=" "$dconf"
-grep -Fq "dash2dock-lite@icedman.github.com" "$dconf"
+grep -Fq "zenova-dock@zenova" "$dconf"
+grep -Fq "zenova-desktop@zenova" "$dconf"
 grep -Fq "blur-my-shell@aunetx" "$dconf"
 grep -Fq "user-db:user" "$profile" || { echo "Writable user dconf database is missing." >&2; exit 1; }
 grep -Fq "system-db:local" "$profile"

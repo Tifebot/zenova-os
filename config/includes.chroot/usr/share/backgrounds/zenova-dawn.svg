@@ -1,3 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#172345"/><stop offset=".5" stop-color="#704f86"/><stop offset="1" stop-color="#f09b86"/></linearGradient><radialGradient id="g"><stop stop-color="#ffd9a8" stop-opacity=".9"/><stop offset="1" stop-color="#f09b86" stop-opacity="0"/></radialGradient></defs>
-<rect width="1920" height="1080" fill="url(#b)"/><circle cx="1420" cy="420" r="470" fill="url(#g)"/><path d="M0 820 Q420 650 800 830 T1920 760 V1080 H0Z" fill="#101a35" opacity=".72"/><path d="M0 920 Q480 760 920 930 T1920 850" fill="none" stroke="#f6c6b7" stroke-opacity=".28" stroke-width="3"/><text x="150" y="450" fill="#fff3ee" font-family="sans-serif" font-size="82" font-weight="700" letter-spacing="8">ZENOVA</text><text x="158" y="510" fill="#f4d8dd" font-family="sans-serif" font-size="24" letter-spacing="5">A NEW ERA OF COMPUTING</text></svg>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#c3cedb"/>
+      <stop offset="40%" stop-color="#d8e0e8"/>
+      <stop offset="100%" stop-color="#294568"/>
+    </linearGradient>
+    <linearGradient id="w1" x1="0" y1="0" x2="1" y2="0.9">
+      <stop offset="0%" stop-color="#b4c2d1"/><stop offset="100%" stop-color="#5d7691"/>
+    </linearGradient>
+    <linearGradient id="w2" x1="0" y1="0" x2="1" y2="0.9">
+      <stop offset="0%" stop-color="#7c97b3"/><stop offset="100%" stop-color="#2d4c6e"/>
+    </linearGradient>
+    <linearGradient id="w3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4e7194"/><stop offset="100%" stop-color="#173252"/>
+    </linearGradient>
+    <linearGradient id="w4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2f567d"/><stop offset="100%" stop-color="#0e223d"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#edf2f7" stop-opacity="0.65"/><stop offset="100%" stop-color="#8ba8c4" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <path d="M-40 330 C280 175, 640 465, 1000 420 C1340 375, 1620 205, 1980 245 L1980 1120 L-40 1120 Z" fill="url(#w1)"/>
+  <path d="M-40 330 C280 175, 640 465, 1000 420 C1340 375, 1620 205, 1980 245" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  <path d="M-40 480 C300 325, 660 595, 1080 535 C1440 480, 1690 320, 1980 370 L1980 1120 L-40 1120 Z" fill="url(#w2)"/>
+  <path d="M-40 650 C340 470, 720 710, 1170 635 C1510 580, 1730 435, 1980 480 L1980 1120 L-40 1120 Z" fill="url(#w3)"/>
+  <path d="M-40 820 C390 660, 810 885, 1310 780 C1610 720, 1800 600, 1980 625 L1980 1120 L-40 1120 Z" fill="url(#w4)"/>
+</svg>
