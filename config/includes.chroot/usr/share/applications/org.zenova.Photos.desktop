@@ -1,9 +1,0 @@
-[Desktop Entry]
-Name=Photos
-Comment=View and organize local photos
-Exec=zenova-photos
-Icon=image-x-generic
-Terminal=false
-Type=Application
-Categories=Graphics;Photography;Viewer;
-StartupWMClass=org.zenova.Photos
