@@ -11,7 +11,7 @@ fi
 # Use --mount instead of -v so Docker validates the exact host source path.
 # Feed the container script through stdin: this avoids nested-quote bugs when
 # comments or commands contain apostrophes.
-docker run --rm \
+docker run -i --rm \
   --mount "type=bind,source=$ROOT,target=/src" \
   debian:trixie sh -s <<'CONTAINER_SCRIPT'
 set -eu
