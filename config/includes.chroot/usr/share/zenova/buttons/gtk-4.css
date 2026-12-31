@@ -1,9 +1,9 @@
-/* Zenova: red, amber and green window buttons */
-windowcontrols > button { min-width: 14px; min-height: 14px; padding: 0; margin: 0 2px; border-radius: 99px; border: none; box-shadow: none; background-image: none; }
-windowcontrols > button > image { padding: 0; min-width: 14px; min-height: 14px; border-radius: 99px; background: none; -gtk-icon-size: 10px; }
-windowcontrols > button.close, windowcontrols > button.close:hover, windowcontrols > button.close:backdrop { background-color: #ff5f57; color: rgba(0,0,0,0); }
+/* Zenova: round window buttons. The circle is painted, so it stays round at any button size. */
+windowcontrols > button { min-width: 20px; min-height: 20px; padding: 0; margin: 0 1px; border: none; box-shadow: none; background-color: transparent; }
+windowcontrols > button > image { padding: 0; min-width: 20px; min-height: 20px; background: none; box-shadow: none; -gtk-icon-size: 8px; }
+windowcontrols > button.close, windowcontrols > button.close:hover, windowcontrols > button.close:active, windowcontrols > button.close:backdrop { background-color: transparent; background-image: radial-gradient(circle, #ff5f57, #ff5f57 6px, transparent 7px); color: transparent; }
 windowcontrols > button.close:hover { color: rgba(0,0,0,0.6); }
-windowcontrols > button.minimize, windowcontrols > button.minimize:hover, windowcontrols > button.minimize:backdrop { background-color: #febc2e; color: rgba(0,0,0,0); }
+windowcontrols > button.minimize, windowcontrols > button.minimize:hover, windowcontrols > button.minimize:active, windowcontrols > button.minimize:backdrop { background-color: transparent; background-image: radial-gradient(circle, #febc2e, #febc2e 6px, transparent 7px); color: transparent; }
 windowcontrols > button.minimize:hover { color: rgba(0,0,0,0.6); }
-windowcontrols > button.maximize, windowcontrols > button.maximize:hover, windowcontrols > button.maximize:backdrop { background-color: #28c840; color: rgba(0,0,0,0); }
+windowcontrols > button.maximize, windowcontrols > button.maximize:hover, windowcontrols > button.maximize:active, windowcontrols > button.maximize:backdrop { background-color: transparent; background-image: radial-gradient(circle, #28c840, #28c840 6px, transparent 7px); color: transparent; }
 windowcontrols > button.maximize:hover { color: rgba(0,0,0,0.6); }

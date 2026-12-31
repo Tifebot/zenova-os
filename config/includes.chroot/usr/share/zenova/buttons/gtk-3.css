@@ -1,8 +1,9 @@
-/* Zenova: red, amber and green window buttons */
-headerbar button.titlebutton { min-width: 14px; min-height: 14px; padding: 0; margin: 0 2px; border-radius: 99px; border: none; box-shadow: none; background-image: none; }
-headerbar button.titlebutton.close, headerbar button.titlebutton.close:hover, headerbar button.titlebutton.close:backdrop { background-color: #ff5f57; color: rgba(0,0,0,0); }
+/* Zenova: round window buttons. The circle is painted, so it stays round at any button size. */
+headerbar button.titlebutton { min-width: 20px; min-height: 20px; padding: 0; margin: 0 1px; border: 0 none transparent; border-image: none; outline: none; box-shadow: none; -gtk-outline-radius: 0; border-radius: 0; background: none; }
+headerbar button.titlebutton image { background: none; border: none; box-shadow: none; }
+headerbar button.titlebutton.close, headerbar button.titlebutton.close:hover, headerbar button.titlebutton.close:active, headerbar button.titlebutton.close:backdrop { background-color: transparent; background-image: radial-gradient(circle closest-side, #ff5f57, #ff5f57 64%, alpha(#ff5f57, 0) 70%); color: transparent; }
 headerbar button.titlebutton.close:hover { color: rgba(0,0,0,0.6); }
-headerbar button.titlebutton.minimize, headerbar button.titlebutton.minimize:hover, headerbar button.titlebutton.minimize:backdrop { background-color: #febc2e; color: rgba(0,0,0,0); }
+headerbar button.titlebutton.minimize, headerbar button.titlebutton.minimize:hover, headerbar button.titlebutton.minimize:active, headerbar button.titlebutton.minimize:backdrop { background-color: transparent; background-image: radial-gradient(circle closest-side, #febc2e, #febc2e 64%, alpha(#febc2e, 0) 70%); color: transparent; }
 headerbar button.titlebutton.minimize:hover { color: rgba(0,0,0,0.6); }
-headerbar button.titlebutton.maximize, headerbar button.titlebutton.maximize:hover, headerbar button.titlebutton.maximize:backdrop { background-color: #28c840; color: rgba(0,0,0,0); }
+headerbar button.titlebutton.maximize, headerbar button.titlebutton.maximize:hover, headerbar button.titlebutton.maximize:active, headerbar button.titlebutton.maximize:backdrop { background-color: transparent; background-image: radial-gradient(circle closest-side, #28c840, #28c840 64%, alpha(#28c840, 0) 70%); color: transparent; }
 headerbar button.titlebutton.maximize:hover { color: rgba(0,0,0,0.6); }

@@ -312,7 +312,7 @@ class ZenovaUpdater(Gtk.Application):
                 "Update check incomplete — the Zenova component feed could not be checked." if component_note
                 else "Zenova is up to date."
             )
-            detail = "\\n".join(item["raw"] for item in updates) if updates else "No software updates are currently available."
+            detail = "\n".join(f'{item["name"]}  {human_size(item["size"])}' for item in updates) if updates else "No software updates are currently available."
             if component_note:
                 GLib.idle_add(self.finish_check, updates, friendly_error(component_note), friendly_error(component_note))
                 GLib.idle_add(self.offer_technical, component_note)
