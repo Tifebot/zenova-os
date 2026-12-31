@@ -38,14 +38,6 @@ struct App {
     date_label: gtk::Label,
     editor: gtk::TextView,
     checks_box: gtk::Box,
-    sidebar: gtk::Box,
-    list_pane: gtk::Box,
-    editor_pane: gtk::Box,
-    outline: gtk::Box,
-    folder_section: gtk::Box,
-    dashboard: gtk::Box,
-    dashboard_scroll: gtk::ScrolledWindow,
-    editor_split: gtk::Paned,
 }
 
 fn store_dir() -> PathBuf {
@@ -131,13 +123,14 @@ impl App {
     fn refresh_folders(&self) {
         Self::clear_listbox(&self.folder_list);
         let st = self.state.borrow();
-        let all_row = Self::folder_row("All Notes", st.notes.len(), st.selected_folder == "All Notes");
-        self.folder_list.append(&all_row);
+        let trash = st.view == "Trash";
+        let live = st.notes.iter().filter(|n| !n.trashed).count();
+        self.folder_list.append(&Self::folder_row("All Notes", live, !trash && st.selected_folder == "All Notes"));
         for folder in &st.folders {
-            let count = st.notes.iter().filter(|n| &n.folder == folder).count();
-            let row = Self::folder_row(folder, count, &st.selected_folder == folder);
-            self.folder_list.append(&row);
+            let count = st.notes.iter().filter(|n| !n.trashed && &n.folder == folder).count();
+            self.folder_list.append(&Self::folder_row(folder, count, !trash && &st.selected_folder == folder));
         }
+        self.folder_list.append(&Self::folder_row("Trash", st.notes.len() - live, trash));
     }
 
     fn folder_row(name: &str, count: usize, active: bool) -> gtk::ListBoxRow {
@@ -216,7 +209,6 @@ impl App {
             self.editor.buffer().set_text(&n.body);
             self.state.borrow_mut().suppress = false;
             self.rebuild_checks(&n.body);
-            self.update_outline(&n.body);
         } else {
             self.title_entry.set_text("");
             self.title_entry.set_sensitive(false);
@@ -302,11 +294,13 @@ impl App {
         };
         self.date_label.set_text(&format_date(updated.updated));
         self.rebuild_checks(&body);
-        self.update_outline(&body);
         self.refresh_notes();
     }
 
     fn new_note(self: &Rc<Self>) {
+        if self.state.borrow().view == "Trash" {
+            self.open_folder("All Notes");
+        }
         let ts = now_secs();
         let id = format!("note-{ts}-{}", self.state.borrow().notes.len() + 1);
         let folder = {
@@ -342,148 +336,23 @@ impl App {
             note.clone()
         };
         save_note(&updated);
+        self.open_folder(if updated.trashed { "All Notes" } else { "Trash" });
+    }
+
+    /// "Trash" is a pseudo-folder; selecting a folder opens its first note.
+    fn open_folder(self: &Rc<Self>, name: &str) {
+        {
+            let mut st = self.state.borrow_mut();
+            st.view = if name == "Trash" { "Trash" } else { "All Notes" }.into();
+            st.selected_folder = if name == "Trash" { "All Notes" } else { name }.into();
+            let first = st.notes.iter()
+                .find(|n| n.trashed == (name == "Trash") && (name == "Trash" || name == "All Notes" || n.folder == name))
+                .map(|n| n.id.clone());
+            st.selected_id = first;
+        }
+        self.refresh_folders();
         self.refresh_notes();
-        self.update_outline(&updated.body);
-        self.show_view(if updated.trashed { "Trash" } else { "All Notes" });
-    }
-
-    fn update_outline(&self, body: &str) {
-        while let Some(c) = self.outline.first_child() { self.outline.remove(&c); }
-        let card = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        card.add_css_class("zu-card");
-        card.append(&ui::heading("Document Outline"));
-        let mut count = 0;
-        for line in body.lines().filter(|l| l.starts_with('#')) {
-            count += 1;
-            card.append(&gtk::Label::builder().label(format!("{}  {}", count, line.trim_start_matches('#').trim())).xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
-        }
-        if count == 0 { card.append(&gtk::Label::builder().label("Headings in your note appear here.").wrap(true).css_classes(["zu-muted"]).build()); }
-        self.outline.append(&card);
-    }
-
-    fn dashboard(self: &Rc<Self>) {
-        while let Some(c) = self.dashboard.first_child() { self.dashboard.remove(&c); }
-        let (view, query, folder, notes) = {
-            let st = self.state.borrow();
-            (st.view.clone(), st.query.to_lowercase(), st.selected_folder.clone(), st.notes.clone())
-        };
-        let head = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        head.append(&gtk::Label::builder().label(&view).xalign(0.0).hexpand(true).css_classes(["zu-heading"]).build());
-        let new = gtk::Button::builder().label("+  New Note").css_classes(["zu-primary"]).build();
-        let app = self.clone();
-        new.connect_clicked(move |_| { app.show_view("Editor"); app.new_note(); });
-        head.append(&new);
-        self.dashboard.append(&head);
-        if view == "Search" {
-            let entry = gtk::SearchEntry::builder().placeholder_text("Search notes").build();
-            entry.set_text(&query);
-            let app = self.clone();
-            entry.connect_activate(move |e| {
-                app.state.borrow_mut().query = e.text().to_string();
-                app.dashboard();
-            });
-            self.dashboard.append(&entry);
-        }
-        if view == "Notebooks" {
-            let folders = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            let app = self.clone();
-            for name in self.state.borrow().folders.clone() {
-                let btn = gtk::Button::builder().label(&name).css_classes([if folder == name { "zu-primary" } else { "zu-secondary" }]).build();
-                let a = app.clone();
-                btn.connect_clicked(move |_| { a.state.borrow_mut().selected_folder = name.clone(); a.dashboard(); });
-                folders.append(&btn);
-            }
-            let add = gtk::Button::builder().label("+ Notebook").css_classes(["zu-secondary"]).build();
-            let app = self.clone();
-            add.connect_clicked(move |b| {
-                if let Some(win) = b.root().and_then(|r| r.downcast::<gtk::ApplicationWindow>().ok()) {
-                    app.add_folder_prompt(&win);
-                }
-            });
-            folders.append(&add);
-            self.dashboard.append(&folders);
-        }
-        let visible = notes.into_iter().filter(|n| n.trashed == (view == "Trash"))
-            .filter(|n| view != "Tasks" || n.body.lines().any(|l| l.starts_with("[ ] ") || l.starts_with("[x] ")))
-            .filter(|n| view != "Notebooks" || folder == "All Notes" || n.folder == folder)
-            .filter(|n| query.is_empty() || format!("{} {}", n.title, n.body).to_lowercase().contains(&query))
-            .collect::<Vec<_>>();
-        for pinned in [true, false] {
-            let group = visible.iter().filter(|n| is_pinned(&n.id) == pinned && !n.trashed).cloned().collect::<Vec<_>>();
-            let group = if view == "Trash" && !pinned { visible.clone() } else { group };
-            if group.is_empty() { continue; }
-            self.dashboard.append(&ui::heading(if pinned { "Pinned" } else if view == "All Notes" { "Recent Notes" } else { "Notes" }));
-            let grid = gtk::Grid::builder().column_spacing(16).row_spacing(16).column_homogeneous(true).build();
-            for (i, note) in group.iter().enumerate() {
-                let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
-                card.add_css_class("zu-card");
-                card.append(&gtk::Label::builder().label(&note.folder).xalign(0.0).css_classes(["zu-kicker"]).build());
-                card.append(&gtk::Label::builder().label(if note.title.is_empty() { "Untitled Note" } else { &note.title })
-                    .xalign(0.0).wrap(true).css_classes(["zn-note-title"]).build());
-                let preview = note.body.lines().find(|l| !l.trim().is_empty()).unwrap_or("No additional text");
-                card.append(&gtk::Label::builder().label(preview).xalign(0.0).ellipsize(pango::EllipsizeMode::End).css_classes(["zu-muted"]).build());
-                card.append(&gtk::Label::builder().label(short_time(note.updated)).xalign(0.0).css_classes(["zu-kicker"]).build());
-                let btn = gtk::Button::builder().child(&card).has_frame(false).build();
-                let app = self.clone();
-                let id = note.id.clone();
-                btn.connect_clicked(move |_| {
-                    app.state.borrow_mut().selected_id = Some(id.clone());
-                    app.show_view("Editor");
-                    app.load_selected_into_editor();
-                });
-                grid.attach(&btn, (i % 3) as i32, (i / 3) as i32, 1, 1);
-            }
-            self.dashboard.append(&grid);
-        }
-        if visible.is_empty() {
-            self.dashboard.append(&gtk::Label::builder().label("No notes to show yet. Create a note to get started.")
-                .xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
-        }
-    }
-
-    fn show_view(self: &Rc<Self>, view: &str) {
-        self.state.borrow_mut().view = view.into();
-        self.state.borrow_mut().selected_folder = "All Notes".into();
-        self.state.borrow_mut().query.clear();
-        self.list_pane.set_visible(false);
-        self.editor_split.set_visible(view == "Editor");
-        self.dashboard_scroll.set_visible(view != "Editor");
-        self.editor_pane.set_visible(true);
-        self.outline.set_visible(view == "Editor");
-        self.folder_section.set_visible(view == "Notebooks");
-        if view != "Editor" {
-            let selected = {
-                let st = self.state.borrow();
-                st.notes.iter().find(|n| n.trashed == (view == "Trash") &&
-                    (view != "Tasks" || n.body.lines().any(|l| l.starts_with("[ ] ") || l.starts_with("[x] "))))
-                    .map(|n| n.id.clone())
-            };
-            self.state.borrow_mut().selected_id = selected;
-            self.load_selected_into_editor();
-        }
-        self.build_sidebar();
-        self.refresh_notes();
-        if view != "Editor" { self.dashboard(); }
-    }
-
-    fn build_sidebar(self: &Rc<Self>) {
-        while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
-        self.sidebar.append(&ui::identity("Zenova Notes", "notes-logo"));
-        let view = self.state.borrow().view.clone();
-        for (label, icon) in [
-            ("All Notes", "text-x-generic-symbolic"), ("Notebooks", "folder-symbolic"),
-            ("Editor", "document-edit-symbolic"), ("Tasks", "checkbox-checked-symbolic"),
-            ("Search", "system-search-symbolic"), ("Trash", "user-trash-symbolic"),
-        ] {
-            let btn = ui::nav_button(label, icon, view == label);
-            let app = self.clone();
-            btn.connect_clicked(move |_| app.show_view(label));
-            self.sidebar.append(&btn);
-        }
-        let new = gtk::Button::builder().label("+  New Note").css_classes(["zu-primary"]).margin_top(16).build();
-        let app = self.clone();
-        new.connect_clicked(move |_| { app.show_view("Editor"); app.new_note(); });
-        self.sidebar.append(&new);
+        self.load_selected_into_editor();
     }
 
     fn add_checklist_line(self: &Rc<Self>) {
@@ -521,19 +390,25 @@ impl App {
 
 const CSS: &str = r#"
 
-.zn-work { padding: 0; }
-.zn-list-pane { background: #171a21; border-radius: 16px; margin: 24px 0 24px 24px; }
-.zn-list-top { padding: 8px; }
-.zn-note-card { padding: 12px; border-radius: 12px; margin: 3px; }
-.zn-note-card.zn-selected { background: #283955; }
-.zn-note-title { font-size: 14px; font-weight: 600; }
-.zn-note-sub, .zn-date { color: #c1c6d4; font-size: 11px; }
-.zn-editor-top { padding: 12px 20px; border-bottom: 1px solid #474c58; }
-.zn-title-entry { background: transparent; border: none; box-shadow: none; font-size: 30px; font-weight: 600; padding: 16px 20px; }
-.zn-body { background: #1e2128; color: #e2e4ed; font-size: 15px; padding: 12px 20px; }
-.zn-body text { background: #1e2128; color: #e2e4ed; }
+.zn-list-pane { background: #f4f3f8; border-right: 1px solid #d8d8dc; }
+.zn-list-top { padding: 10px; }
+.zn-heading { font-size: 12px; color: #6e6e73; padding: 6px 4px; }
+.zn-folder-row { padding: 5px 8px; border-radius: 6px; font-size: 13px; }
+.zn-folder-row.zn-active { background: #dfdfe5; }
+.zn-amber { color: #b25000; }
+.zn-count { color: #6e6e73; font-size: 11px; }
+.zn-note-card { padding: 8px 10px; border-radius: 8px; margin: 2px 8px; }
+.zn-note-card.zn-selected { background: #d9e4ff; }
+.zn-note-title { font-size: 13px; font-weight: 600; }
+.zn-note-sub, .zn-date { color: #6e6e73; font-size: 11px; }
+.zn-editor-top { padding: 6px 14px; border-bottom: 1px solid #d8d8dc; }
+.zn-title-entry { background: transparent; border: none; box-shadow: none; font-size: 22px; font-weight: 600; padding: 14px 20px 6px; }
+.zn-body, .zn-body text { background: #ffffff; color: #1d1d1f; font-size: 14px; }
+.zn-body { padding: 8px 20px; }
 .zn-checks { padding: 0 20px; }
 list, row { background: transparent; }
+.zu-dark .zn-list-pane, .zu-dark .zn-body, .zu-dark .zn-body text { background: #1e1e22; color: #f0f0f3; }
+.zu-dark .zn-folder-row.zn-active, .zu-dark .zn-note-card.zn-selected { background: #363640; }
 
 "#;
 
@@ -588,44 +463,16 @@ fn build(application: &gtk::Application) {
     editor_pane.append(&gtk::ScrolledWindow::builder().child(&editor).vexpand(true).build());
 
     let split2 = gtk::Paned::builder().start_child(&list_pane).end_child(&editor_pane).position(240).shrink_start_child(false).build();
-    let folder_section = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    folder_section.append(&folder_head);
-    folder_section.append(&gtk::ScrolledWindow::builder().child(&folder_list).height_request(100).build());
-    folder_section.set_visible(false);
-    list_pane.append(&folder_section);
-    let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    let window = gtk::ApplicationWindow::builder().application(application).title("Notes")
+        .default_width(1060).default_height(680).css_classes(["zn-win"]).build();
+    let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 6);
     sidebar.add_css_class("zu-sidebar");
-    sidebar.set_size_request(240, -1);
-    let outline = gtk::Box::new(gtk::Orientation::Vertical, 16);
-    outline.set_size_request(260, -1);
-    outline.set_margin_start(16);
-    outline.set_visible(false);
-    let work = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    work.add_css_class("zn-work");
-    let dashboard = gtk::Box::new(gtk::Orientation::Vertical, 18);
-    dashboard.set_margin_top(24);
-    dashboard.set_margin_bottom(24);
-    dashboard.set_margin_start(24);
-    dashboard.set_margin_end(24);
-    dashboard.set_valign(gtk::Align::Start);
-    let dashboard_scroll = gtk::ScrolledWindow::builder().child(&dashboard).hexpand(true).build();
-    work.append(&dashboard_scroll);
-    work.append(&split2);
-    split2.set_hexpand(true);
-    work.append(&outline);
-    let split1 = gtk::Paned::builder().start_child(&sidebar).end_child(&work).position(240).shrink_start_child(false).build();
-
-    let header = ui::header("NOTES");
-    let window = gtk::ApplicationWindow::builder()
-        .application(application)
-        .title("Notes")
-        .default_width(1020)
-        .default_height(640)
-        .css_classes(["zn-win"])
-        .child(&split1)
-        .build();
-    window.set_titlebar(Some(&header));
-
+    sidebar.append(&ui::merged_titlebar(&window));
+    sidebar.append(&folder_head);
+    sidebar.append(&gtk::ScrolledWindow::builder().child(&folder_list).vexpand(true).build());
+    let split1 = gtk::Paned::builder().start_child(&sidebar).end_child(&split2).position(200)
+        .shrink_start_child(false).shrink_end_child(false).resize_start_child(false).build();
+    window.set_child(Some(&split1));
     ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
@@ -644,14 +491,12 @@ fn build(application: &gtk::Application) {
         date_label,
         editor: editor.clone(),
         checks_box,
-        sidebar, list_pane, editor_pane, outline, folder_section, dashboard, dashboard_scroll, editor_split: split2,
     });
 
     let a = app.clone();
     folder_list.connect_row_activated(move |_, row| {
-        a.state.borrow_mut().selected_folder = row.widget_name().to_string();
-        a.refresh_folders();
-        a.refresh_notes();
+        let name = row.widget_name().to_string();
+        a.open_folder(&name);
     });
     let a = app.clone();
     note_list.connect_row_activated(move |_, row| {
@@ -701,9 +546,10 @@ fn build(application: &gtk::Application) {
     editor.buffer().connect_changed(move |_| a.persist_current());
 
     app.refresh_folders();
-    app.show_view("All Notes");
+    app.refresh_notes();
     app.load_selected_into_editor();
     window.present();
+    app.editor.grab_focus();
 }
 
 fn main() -> glib::ExitCode {

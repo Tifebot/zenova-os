@@ -88,3 +88,16 @@ pub fn nav_button(label: &str, icon: &str, active: bool) -> gtk::Button {
     if active { button.add_css_class("zu-active"); }
     button
 }
+
+/// Merge the title bar into the window: returns a draggable strip holding the window buttons.
+pub fn merged_titlebar(window: &gtk::ApplicationWindow) -> gtk::WindowHandle {
+    let hidden = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    hidden.set_visible(false);
+    window.set_titlebar(Some(&hidden));
+    let controls = gtk::WindowControls::new(gtk::PackType::Start);
+    controls.set_decoration_layout(Some("close,minimize,maximize:"));
+    controls.set_halign(gtk::Align::Start);
+    let handle = gtk::WindowHandle::new();
+    handle.set_child(Some(&controls));
+    handle
+}
