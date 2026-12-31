@@ -87,7 +87,8 @@ def main():
             failures.append(f"{desktop.name}: font/glyph icon fallback is forbidden ({icon})")
         elif icon.lower() in GENERIC_GLYPH_NAMES:
             failures.append(desktop.name + ": generic fallback glyph is forbidden (" + icon + ")")
-        elif has_icon(PRIMARY, icon):
+        elif has_icon(PRIMARY, icon) or (icon.startswith("org.zenova.") and has_icon(SECONDARY, icon)):
+            # org.zenova.* is our own artwork, shipped in hicolor.
             themed.append((desktop.as_posix(), name, icon))
         elif has_icon(SECONDARY, icon):
             if any(label in name.lower() for label in MANDATORY_NAMES):

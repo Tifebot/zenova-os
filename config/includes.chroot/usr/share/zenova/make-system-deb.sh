@@ -29,14 +29,14 @@ for p in \
   usr/local/bin/zenova-wallpaper \
   usr/share/applications/zenova-control-center.desktop \
   usr/share/applications/zenova-update-manager.desktop \
-  usr/share/applications/zenova-browser.desktop \
-  usr/share/applications/zenova-code.desktop \
-  usr/share/applications/zenova-connect.desktop \
-  usr/share/applications/zenova-files.desktop \
-  usr/share/applications/zenova-music.desktop \
-  usr/share/applications/zenova-notes.desktop \
-  usr/share/applications/zenova-photos.desktop \
-  usr/share/applications/zenova-store.desktop \
+  usr/share/applications/org.zenova.Browser.desktop \
+  usr/share/applications/org.zenova.Code.desktop \
+  usr/share/applications/org.zenova.Connect.desktop \
+  usr/share/applications/org.zenova.Files.desktop \
+  usr/share/applications/org.zenova.Music.desktop \
+  usr/share/applications/org.zenova.Notes.desktop \
+  usr/share/applications/org.zenova.Photos.desktop \
+  usr/share/applications/org.zenova.Store.desktop \
   etc/default/grub.d/20-zenova-splash.cfg \
   usr/share/gnome-shell/extensions/zenova-lock@zenova \
   usr/share/gnome-shell/extensions/zenova-control@zenova \

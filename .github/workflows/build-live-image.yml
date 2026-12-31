@@ -278,6 +278,14 @@ jobs:
             echo "- SHA-256: ${ISO_SHA256}"
             echo "- QEMU acceptance: not run by this workflow."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Show why the ISO build failed
+        if: failure()
+        shell: bash
+        run: |
+          for f in artifacts/iso/first-failure.txt artifacts/iso/icon-audit.log artifacts/iso/live-build.log; do
+            [ -s "$f" ] || continue
+            tail -n 25 "$f" | sed 's/%/%25/g' | awk -v f="$f" '{printf "%s%s", (NR==1 ? "::error title=" f "::" : "%0A"), $0} END {print ""}'
+          done
       - name: Publish ISO to the Zenova OS prerelease
         env:
           GH_TOKEN: ${{ github.token }}
