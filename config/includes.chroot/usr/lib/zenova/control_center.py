@@ -281,7 +281,8 @@ class ControlCenter(Gtk.Application):
             ("zenova", "ZENOVA"),
         ]
 
-        self.page_groups = {title: dict(self.nav_group_order)[group] for _, title, _, _, group in page_specs}
+        self.page_groups = {title: dict(self.nav_group_order)[group] for _, title, _, _, group in page_specs
+                            if group != "account"}
         account_page = self.google_account_page()
         account_scroller = Gtk.ScrolledWindow()
         account_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
