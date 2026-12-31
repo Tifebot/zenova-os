@@ -5,7 +5,7 @@ name: Zenova QEMU acceptance
   workflow_dispatch:
     inputs:
       iso_build_run_id:
-        description: "Successful ISO build run ID (push or manual).
+        description: "Successful ISO build run ID (push or manual)."
         required: true
         type: string
 
