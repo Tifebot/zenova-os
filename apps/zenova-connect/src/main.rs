@@ -139,7 +139,7 @@ fn handle_peer(mut stream: TcpStream, inbox: Arc<Mutex<SharedInbox>>) {
             .file_name()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "received.bin".to_string());
-        let dir = glib::user_special_dir(glib::UserDirectory::Download)
+        let dir = glib::user_special_dir(glib::UserDirectory::Downloads)
             .unwrap_or_else(|| glib::home_dir().join("Downloads"))
             .join("Zenova Connect");
         let _ = fs::create_dir_all(&dir);
