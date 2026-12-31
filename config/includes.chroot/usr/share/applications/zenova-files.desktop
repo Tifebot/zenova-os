@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Files
+Name=Zenova Files
 Comment=Browse files, drives, USB sticks and phones
 Exec=zenova-files %U
 Icon=system-file-manager
