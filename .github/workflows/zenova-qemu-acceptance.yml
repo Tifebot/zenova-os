@@ -5,7 +5,7 @@ name: Zenova QEMU acceptance
   workflow_dispatch:
     inputs:
       iso_build_run_id:
-        description: "Successful manual ISO build run ID."
+        description: "Successful ISO build run ID (push or manual).
         required: true
         type: string
 
@@ -49,8 +49,8 @@ jobs:
           RUN_SHA="$(jq -r '.head_sha' <<<"$RUN_JSON")"
           RUN_REPO="$(jq -r '.repository.full_name' <<<"$RUN_JSON")"
           RUN_WORKFLOW_ID="$(jq -r '.workflow_id' <<<"$RUN_JSON")"
-          if [[ "$RUN_EVENT" != "workflow_dispatch" ]]; then
-            echo "::error::The supplied run was not a manual ISO build."
+          if [[ "$RUN_EVENT" != "workflow_dispatch" && "$RUN_EVENT" != "push" ]]; then
+            echo "::error::The supplied run was not a push or manual ISO build."
             exit 1
           fi
           if [[ "$RUN_STATUS" != "completed" ||
