@@ -476,11 +476,10 @@ impl App {
             });
         }
         self.heading("Locations");
-        for (name, icon, uri) in [("Bin", "user-trash-symbolic", "trash:///"),
-            ("Computer", "computer-symbolic", "file:///"), ("Network", "network-workgroup-symbolic", "network:///")] {
-            self.place(name, gio::ThemedIcon::new(icon).upcast_ref(), move |a| a.go(&gio::File::for_uri(uri)));
-        }
-                // Plugged in but not mounted yet (USB sticks, other partitions, locked phones).
+        self.place("Computer", gio::ThemedIcon::new("drive-harddisk-symbolic").upcast_ref(), "zf-side-icon", |a| {
+            a.go(&gio::File::for_uri("file:///"));
+        });
+        // Plugged in but not mounted yet (USB sticks, other partitions, locked phones).
         for volume in self.volumes.volumes() {
             if volume.get_mount().is_none() {
                 let v = volume.clone();
@@ -663,11 +662,43 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
     let factory = gtk::SignalListItemFactory::new();
     let shared = slot.clone();
     factory.connect_setup(move |_, item| {
-        let cell = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).width_request(96).build();
-        cell.append(&gtk::Image::builder().pixel_size(56).build());
-        cell.append(&gtk::Label::builder().wrap(true).wrap_mode(pango::WrapMode::WordChar).lines(2)
-            .ellipsize(pango::EllipsizeMode::Middle).max_width_chars(14).justify(gtk::Justification::Center).build());
-        cell.append(&gtk::Label::builder().css_classes(["size"]).build());
+        let cell = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Start)
+            .css_classes(["zf-tile"])
+            .width_request(116)
+            .build();
+        let card = gtk::Box::builder()
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .css_classes(["zf-icon-card"])
+            .build();
+        let img = gtk::Image::builder()
+            .pixel_size(28)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .hexpand(true)
+            .vexpand(true)
+            .build();
+        card.append(&img);
+        let texts = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(1).build();
+        let name = gtk::Label::builder()
+            .wrap(true)
+            .wrap_mode(pango::WrapMode::WordChar)
+            .lines(2)
+            .ellipsize(pango::EllipsizeMode::Middle)
+            .max_width_chars(16)
+            .justify(gtk::Justification::Center)
+            .css_classes(["zf-name"])
+            .build();
+        let meta = gtk::Label::builder().css_classes(["zf-meta"]).build();
+        texts.append(&name);
+        texts.append(&meta);
+        cell.append(&card);
+        cell.append(&texts);
+
         let item = item.downcast_ref::<gtk::ListItem>().unwrap();
         item.set_child(Some(&cell));
 
@@ -733,11 +764,6 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
         } else {
             meta.set_text(&glib::format_size(info.size().max(0) as u64));
         }
-        let name = image.next_sibling().and_downcast::<gtk::Label>().unwrap();
-        name.set_text(&info.display_name());
-        let size = cell.last_child().and_downcast::<gtk::Label>().unwrap();
-        size.set_visible(info.file_type() != gio::FileType::Directory);
-        size.set_text(&glib::format_size(info.size().max(0) as u64));
     });
 
     let grid = gtk::GridView::new(Some(selection.clone()), Some(factory));
