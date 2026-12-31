@@ -1,9 +1,13 @@
 #!/bin/sh
 # Compile Zenova's native Rust GTK 4 apps on Debian trixie and place them in the image tree.
 set -eu
-cd "$(dirname "$0")/.."
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+if [ ! -d "$ROOT/apps/zenova-files" ]; then
+  echo "ERROR: Zenova app sources are missing from $ROOT/apps." >&2
+  exit 1
+fi
 
-docker run --rm -v "$PWD:/src" debian:trixie sh -ec '
+docker run --rm -v "$ROOT:/src" debian:trixie sh -ec '
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends curl libgtk-4-dev libwebkitgtk-6.0-dev pkg-config ca-certificates gcc libc6-dev
 
@@ -15,6 +19,13 @@ docker run --rm -v "$PWD:/src" debian:trixie sh -ec '
   . "$HOME/.cargo/env"
   rustc --version
   cargo --version
+
+  test -d /src/apps/zenova-files || {
+    echo "ERROR: /src/apps/zenova-files is not visible inside the build container." >&2
+    echo "Mounted source root: /src" >&2
+    ls -la /src >&2
+    exit 1
+  }
 
   for app in zenova-files zenova-notes zenova-photos zenova-music zenova-store zenova-code zenova-connect zenova-browser; do
     echo "==> Building $app"
