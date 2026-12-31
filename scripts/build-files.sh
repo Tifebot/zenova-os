@@ -2,7 +2,7 @@
 # Compile Zenova's native Rust GTK 4 apps on Debian trixie and place them in the image tree.
 set -eu
 
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 if [ ! -d "$ROOT/apps/zenova-files" ]; then
   echo "ERROR: Zenova app sources are missing from $ROOT/apps." >&2
   exit 1
