@@ -59,7 +59,8 @@ pub fn install_css(window: &gtk::ApplicationWindow, local: &str) {
     window.add_css_class("zu-window");
     let settings = gio::Settings::new("org.gnome.desktop.interface");
     let apply = |w: &gtk::ApplicationWindow, s: &gio::Settings| {
-        let light = s.string("color-scheme") == "prefer-light";
+        // Light unless the user asks for dark; Code is an editor and stays dark.
+        let light = s.string("color-scheme") != "prefer-dark" && !w.has_css_class("zu-always-dark");
         if let Some(gtk_settings) = gtk::Settings::default() {
             gtk_settings.set_gtk_application_prefer_dark_theme(!light);
         }

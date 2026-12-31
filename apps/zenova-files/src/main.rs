@@ -595,7 +595,7 @@ const CSS: &str = r#"
 window.zf-win { background: #ffffff; color: #1d1d1f; }
 .zf-sidebar { background: #f2f2f5; border-right: 1px solid #e1e1e6; padding: 10px 8px; }
 .zf-heading { color: #86868b; font-size: 11px; font-weight: 700; margin: 12px 10px 4px; }
-.zf-place { padding: 5px 10px; border-radius: 7px; font-size: 12.5px; color: #242428; }
+.zf-place { background: transparent; background-image: none; border: none; box-shadow: none; padding: 5px 10px; border-radius: 7px; font-size: 12.5px; color: #242428; }
 .zf-place:hover { background: rgba(0,0,0,0.055); }
 .zf-side-icon { color: #0a74da; }
 .zf-dot { border-radius: 99px; }

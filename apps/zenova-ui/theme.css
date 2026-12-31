@@ -21,8 +21,19 @@ window.zu-window headerbar { background: #101319; color: #e2e4ed; border-bottom:
 .zu-spec { font-family: monospace; font-size: 10px; color: #b3c5ff; }
 .zu-player { background: #101319; border-top: 1px solid #474c58; padding: 10px 20px; }
 .zu-window entry, .zu-window searchentry { background: #1e2128; color: #e2e4ed; border: 1px solid #474c58; border-radius: 12px; }
-.zu-window.zu-light { background: #faf8ff; color: #191b23; }
-.zu-light .zu-sidebar, .zu-light .zu-player, .zu-light headerbar { background: #f3f3fd; color: #191b23; }
-.zu-light .zu-card, .zu-light .zu-hero { background: #ffffff; color: #191b23; border-color: #d9d9e4; }
-.zu-light .zu-heading, .zu-light .zu-display, .zu-light .zu-muted, .zu-light .zu-nav { color: #252a38; }
-.zu-light .zu-nav.zu-active { color: #ffffff; }
+/* Light palette from design/README.md */
+window.zu-window.zu-light { background: #ffffff; color: #1d1d1f; }
+window.zu-light headerbar { background: #f4f3f8; color: #1d1d1f; border-bottom: 1px solid #d8d8dc; }
+.zu-light .zu-sidebar { background: #ededf0; border-right: 1px solid #d8d8dc; color: #1d1d1f; }
+.zu-light .zu-player { background: #f4f3f8; border-top: 1px solid #d8d8dc; color: #1d1d1f; }
+.zu-light .zu-card { background: #f4f3f8; color: #1d1d1f; border: 1px solid #d8d8dc; border-radius: 12px; }
+.zu-light .zu-hero { background: #ffffff; color: #1d1d1f; border: 1px solid #d8d8dc; border-radius: 16px; }
+.zu-light .zu-heading, .zu-light .zu-display, .zu-light .zu-brand { color: #1d1d1f; }
+.zu-light .zu-muted { color: #6e6e73; }
+.zu-light .zu-kicker, .zu-light .zu-spec { color: #0064d2; }
+.zu-light .zu-nav { color: #1d1d1f; background: transparent; border-radius: 6px; padding: 6px 10px; font-weight: 500; }
+.zu-light .zu-nav image { color: #0064d2; }
+.zu-light .zu-nav:hover, .zu-light .zu-nav.zu-active, .zu-light .zu-nav.zu-active:hover { background: #dfdfe5; color: #1d1d1f; }
+.zu-light .zu-primary { background: #0064d2; color: #ffffff; }
+.zu-light .zu-secondary { background: #ffffff; color: #0064d2; border: 1px solid #d8d8dc; }
+.zu-light entry, .zu-light searchentry { background: #e5e5ea; color: #1d1d1f; border: 1px solid #d8d8dc; border-radius: 8px; }

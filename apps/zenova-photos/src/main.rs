@@ -356,7 +356,7 @@ const CSS: &str = r#"
 window.zp-win { background: #ffffff; color: #1d1d1f; }
 .zp-sidebar { background: #f2f2f5; border-right: 1px solid #e1e1e6; padding: 12px 10px; }
 .zp-heading { font-size: 11px; font-weight: 700; color: #86868b; margin: 12px 8px 4px; }
-.zp-side-btn { padding: 6px 10px; border-radius: 7px; font-size: 12.5px; }
+.zp-side-btn { background: transparent; background-image: none; border: none; box-shadow: none; padding: 6px 10px; border-radius: 7px; font-size: 12.5px; }
 .zp-side-btn.zp-active { background: #e3e5eb; color: #0a74da; font-weight: 600; }
 .zp-topbar { background: #ffffff; border-bottom: 1px solid #ececf0; padding: 10px 20px; }
 .zp-title { font-size: 18px; font-weight: 700; }

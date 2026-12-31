@@ -504,6 +504,8 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
         .build();
     window.set_titlebar(Some(&header));
 
+    window.add_css_class("zu-always-dark");
+
     ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
