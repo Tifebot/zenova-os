@@ -237,7 +237,9 @@ impl App {
         while let Some(child) = self.places.first_child() {
             self.places.remove(&child);
         }
-        self.heading("Favourites");
+        self.heading("Favorites");
+        self.place("Recents", gio::ThemedIcon::new("document-open-recent-symbolic").upcast_ref(),
+            |a| a.go(&gio::File::for_uri("recent:///")));
         use glib::UserDirectory as D;
         let home = glib::home_dir();
         let folders = [("Home", "user-home", Some(home)),
@@ -246,19 +248,20 @@ impl App {
             ("Downloads", "folder-download", glib::user_special_dir(D::Downloads)),
             ("Pictures", "folder-pictures", glib::user_special_dir(D::Pictures)),
             ("Music", "folder-music", glib::user_special_dir(D::Music)),
-            ("Videos", "folder-videos", glib::user_special_dir(D::Videos))];
+            ("Videos", "folder-videos", glib::user_special_dir(D::Videos)),
+            ("Projects", "folder", Some(glib::home_dir().join("Projects")).filter(|p| p.is_dir()))];
         for (name, icon, path) in folders {
             if let Some(path) = path {
                 let icon = gio::ThemedIcon::new(&format!("{icon}-symbolic"));
                 self.place(name, icon.upcast_ref(), move |a| a.go(&gio::File::for_path(&path)));
             }
         }
+        self.heading("Locations");
         for (name, icon, uri) in [("Bin", "user-trash-symbolic", "trash:///"),
             ("Computer", "computer-symbolic", "file:///"), ("Network", "network-workgroup-symbolic", "network:///")] {
             self.place(name, gio::ThemedIcon::new(icon).upcast_ref(), move |a| a.go(&gio::File::for_uri(uri)));
         }
-        self.heading("Devices");
-        // Plugged in but not mounted yet (USB sticks, other partitions, locked phones).
+                // Plugged in but not mounted yet (USB sticks, other partitions, locked phones).
         for volume in self.volumes.volumes() {
             if volume.get_mount().is_none() {
                 let v = volume.clone();
@@ -371,6 +374,7 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
         cell.append(&gtk::Image::builder().pixel_size(56).build());
         cell.append(&gtk::Label::builder().wrap(true).wrap_mode(pango::WrapMode::WordChar).lines(2)
             .ellipsize(pango::EllipsizeMode::Middle).max_width_chars(14).justify(gtk::Justification::Center).build());
+        cell.append(&gtk::Label::builder().css_classes(["size"]).build());
         let item = item.downcast_ref::<gtk::ListItem>().unwrap();
         item.set_child(Some(&cell));
 
@@ -411,7 +415,11 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
             Some(icon) => image.set_from_gicon(&icon),
             None => image.set_icon_name(Some("text-x-generic")),
         }
-        cell.last_child().and_downcast::<gtk::Label>().unwrap().set_text(&info.display_name());
+        let name = image.next_sibling().and_downcast::<gtk::Label>().unwrap();
+        name.set_text(&info.display_name());
+        let size = cell.last_child().and_downcast::<gtk::Label>().unwrap();
+        size.set_visible(info.file_type() != gio::FileType::Directory);
+        size.set_text(&glib::format_size(info.size().max(0) as u64));
     });
     let grid = gtk::GridView::new(Some(selection.clone()), Some(factory));
     grid.set_max_columns(12);
@@ -433,9 +441,21 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
 
     let main = gtk::Box::new(gtk::Orientation::Vertical, 0);
     main.append(&gtk::ScrolledWindow::builder().child(&grid).vexpand(true).build());
+    let status = gtk::Label::builder().xalign(1.0).css_classes(["pathbar"]).build();
     let progress = gtk::ProgressBar::builder().show_text(true).visible(false).build();
     main.append(&progress);
-    main.append(&path);
+    path.set_hexpand(true);
+    let bar = gtk::Box::builder().css_classes(["statusbar"]).build();
+    bar.append(&path);
+    bar.append(&status);
+    main.append(&bar);
+    let (label, list) = (status.clone(), dir.clone());
+    selection.connect_items_changed(move |model, _, _, _| {
+        let free = list.file()
+            .and_then(|f| f.query_filesystem_info("filesystem::free", gio::Cancellable::NONE).ok())
+            .map(|i| format!(" · {} available", glib::format_size(i.attribute_uint64("filesystem::free"))));
+        label.set_text(&format!("{} items{}", model.n_items(), free.unwrap_or_default()));
+    });
     let side = gtk::ScrolledWindow::builder().child(&places).hscrollbar_policy(gtk::PolicyType::Never).build();
     let split = gtk::Paned::builder().start_child(&side).end_child(&main).position(190)
         .shrink_start_child(false).resize_start_child(false).build();
@@ -444,8 +464,13 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
     window.set_titlebar(Some(&header));
 
     let css = gtk::CssProvider::new();
-    css.load_from_string(".sidebar{padding:8px} .sidebar .heading{opacity:.55;font-size:12px;margin:8px 6px 2px} \
-        .sidebar button{padding:3px 6px;font-weight:normal} .pathbar{padding:3px 10px;font-size:12px;opacity:.7}");
+    css.load_from_string("window{border-radius:16px} headerbar{background:#f4f3f8;box-shadow:none;border-bottom:1px solid #d8d8dc} \
+        paned>:first-child{background:#ededf0} gridview{background:#fff;color:#1d1d1f;padding:16px} \
+        gridview>child:selected{background:#d9e8f8;color:#1d1d1f;border-radius:8px} \
+        .sidebar{padding:8px;color:#1d1d1f} .sidebar .heading{color:#6e6e73;font-size:12px;margin:10px 6px 2px} \
+        .sidebar button{padding:3px 6px;font-weight:normal;font-size:13px;border-radius:6px} .sidebar button image{color:#0064d2} \
+        .size{font-size:11px;color:#6e6e73} .statusbar{background:#f4f3f8;border-top:1px solid #d8d8dc} \
+        .pathbar{padding:5px 14px;font-size:12px;color:#6e6e73}");
     gtk::style_context_add_provider_for_display(&gdk::Display::default().unwrap(), &css,
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 
