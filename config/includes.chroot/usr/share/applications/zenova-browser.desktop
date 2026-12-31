@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Zenova Browser
+Comment=Browse the web with Zenova Browser
+Exec=zenova-browser %U
+Icon=web-browser
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=org.zenova.Browser
