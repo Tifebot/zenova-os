@@ -139,7 +139,7 @@ fn sync_theme(window: &gtk::ApplicationWindow) {
 }
 
 impl App {
-    fn play_index(&self, idx: usize) {
+    fn play_index(self: &Rc<Self>, idx: usize) {
         let (title, sub, sock, path_str) = {
             let mut st = self.state.borrow_mut();
             if st.queue.is_empty() {
@@ -161,7 +161,7 @@ impl App {
         self.render();
     }
 
-    fn toggle_play(&self) {
+    fn toggle_play(self: &Rc<Self>) {
         let (playing, sock, empty) = {
             let mut st = self.state.borrow_mut();
             if st.queue.is_empty() {
@@ -178,7 +178,7 @@ impl App {
         self.play_btn.set_icon_name(if playing { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
     }
 
-    fn step_track(&self, delta: isize) {
+    fn step_track(self: &Rc<Self>, delta: isize) {
         let len = self.state.borrow().queue.len();
         if len == 0 {
             return;
