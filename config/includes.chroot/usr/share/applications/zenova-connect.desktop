@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Zenova Connect
+Comment=Connect devices over Wi-Fi LAN and Bluetooth
+Exec=zenova-connect
+Icon=phone
+Terminal=false
+Type=Application
+Categories=Network;Utility;
+StartupWMClass=org.zenova.Connect
