@@ -465,7 +465,7 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
 
     let css = gtk::CssProvider::new();
     css.load_from_string("window{border-radius:16px} headerbar{background:#f4f3f8;box-shadow:none;border-bottom:1px solid #d8d8dc} \
-        paned>:first-child{background:#ededf0} gridview{background:#fff;color:#1d1d1f;padding:16px} \
+        paned>scrolledwindow, paned>scrolledwindow viewport, paned .sidebar{background:#ededf0} gridview{background:#fff;color:#1d1d1f;padding:16px} \
         gridview>child:selected{background:#d9e8f8;color:#1d1d1f;border-radius:8px} \
         .sidebar{padding:8px;color:#1d1d1f} .sidebar .heading{color:#6e6e73;font-size:12px;margin:10px 6px 2px} \
         .sidebar button{padding:3px 6px;font-weight:normal;font-size:13px;border-radius:6px} .sidebar button image{color:#0064d2} \
