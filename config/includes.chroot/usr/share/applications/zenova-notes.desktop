@@ -2,7 +2,7 @@
 Name=Zenova Notes
 Comment=Write notes and checklists
 Exec=zenova-notes
-Icon=accessories-text-editor
+Icon=org.zenova.Notes
 Terminal=false
 Type=Application
 Categories=Utility;Office;

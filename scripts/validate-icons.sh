@@ -25,5 +25,8 @@ test -s "$ROOT/config/includes.chroot/usr/share/applications/zenova-installer.de
 test -s "$ROOT/config/includes.chroot/usr/share/applications/zenova-control-center.desktop" || fail "Control Centre desktop entry is missing"
 grep -q 'Icon=zenova-launchpad' "$ROOT/config/includes.chroot/usr/share/applications/zenova-launchpad.desktop"
 grep -q 'Icon=zenova-installer' "$ROOT/config/includes.chroot/usr/share/applications/zenova-installer.desktop" || fail "Launchpad does not use its custom icon"
-grep -q 'Icon=zenova-control-center' "$ROOT/config/includes.chroot/usr/share/applications/zenova-control-center.desktop" || fail "Control Centre does not use its custom icon"
+grep -q '^Icon=org.zenova.Settings$' "$ROOT/config/includes.chroot/usr/share/applications/zenova-control-center.desktop" || fail "Control Centre does not use its custom icon"
+for app in Music Store Notes Code Settings; do
+  test -s "$ROOT/config/includes.chroot/usr/share/icons/hicolor/256x256/apps/org.zenova.$app.png" || fail "Zenova $app icon is missing"
+done
 echo "PASS: pinned WhiteSur release, cursor, GTK/GNOME defaults, launchers and Papirus removal."

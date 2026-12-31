@@ -49,7 +49,7 @@ def row(box, label, control):
 
 def switch(box, label, schema, key, invert=False):
     store = settings(schema)
-    if store:
+    if store and store.props.settings_schema.has_key(key):
         control = Gtk.Switch(active=store.get_boolean(key) != invert)
         control.connect("notify::active", lambda w, _p: store.set_boolean(key, w.get_active() != invert))
         row(box, label, control)
@@ -65,7 +65,7 @@ def scale(box, label, low, high, step, value, changed):
 
 def number(box, label, schema, key, low, high, step):
     store = settings(schema)
-    if not store:
+    if not store or not store.props.settings_schema.has_key(key):
         return
     kind = store.get_value(key).get_type_string()
     value = store.get_value(key).unpack()
@@ -419,7 +419,7 @@ def switches(*items, numbers=()):
 
 
 PAGES = {
-    "wifi": wifi, "network": network, "users-groups": users, "printers-scanners": printers, "bluetooth": bluetooth, "sound": sound, "displays": screens,
+    "wifi": wifi, "users-groups": users, "printers-scanners": printers, "bluetooth": bluetooth, "sound": sound, "displays": screens,
     "battery": battery, "wallpaper": wallpaper,
     "accessibility": switches(("Large pointer animations", "desktop.interface", "enable-animations"),
                               ("Screen reader", "desktop.a11y.applications", "screen-reader-enabled"),
@@ -442,3 +442,71 @@ PAGES = {
                          ("Disable while typing", "desktop.peripherals.touchpad", "disable-while-typing"),
                          numbers=[("Pointer speed", "desktop.peripherals.touchpad", "speed", -1, 1, 0.1)]),
 }
+
+
+def date_time(app, box):
+    """Clock settings use GNOME preferences and systemd's authorization policy."""
+    from datetime import datetime
+    from zoneinfo import available_timezones
+
+    status = Gtk.Label(xalign=0, wrap=True)
+    group = app.settings_group(box, "Date & Time")
+    clock = Gio.Settings.new("org.gnome.desktop.interface")
+    formats = Gtk.DropDown.new_from_strings(["12-hour", "24-hour"])
+    formats.set_selected(0 if clock.get_string("clock-format") == "12h" else 1)
+    formats.connect("notify::selected", lambda w, _: clock.set_string(
+        "clock-format", "12h" if w.get_selected() == 0 else "24h"))
+    app.settings_row(group, "Time Format", "Choose the clock format in the menu bar.", formats)
+
+    def report(ok, out):
+        status.set_text("Saved." if ok else (out.strip() or "The setting could not be changed."))
+
+    automatic = Gtk.Switch(sensitive=False)
+    app.settings_row(group, "Set Automatically", "Synchronize the system clock with a network time service.", automatic)
+    def loaded(ok, out):
+        if ok and out.strip() in ("yes", "no"):
+            automatic.set_active(out.strip() == "yes")
+            automatic.set_sensitive(True)
+        else:
+            status.set_text("Automatic time status is unavailable.")
+        automatic.connect("state-set", lambda _w, on: run(["timedatectl", "set-ntp", "true" if on else "false"], report))
+    run(["timedatectl", "show", "-p", "NTP", "--value"], loaded)
+
+    manual = Gtk.Entry(text=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    manual.set_width_chars(20)
+    apply = Gtk.Button(label="Apply")
+    controls = Gtk.Box(spacing=6)
+    controls.append(manual)
+    controls.append(apply)
+    def set_time(*_):
+        try:
+            value = datetime.strptime(manual.get_text(), "%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            status.set_text("Use YYYY-MM-DD HH:MM:SS.")
+            return
+        run(["timedatectl", "set-time", value], report)
+    apply.connect("clicked", set_time)
+    app.settings_row(group, "Manual Date & Time", "Disable automatic time before setting the clock manually.", controls)
+
+    zones = sorted(available_timezones())
+    zone = Gtk.DropDown.new_from_strings(zones)
+    zone.set_sensitive(False)
+    def zone_loaded(ok, out):
+        name = out.strip()
+        if ok and name in zones:
+            zone.set_selected(zones.index(name))
+            zone.set_sensitive(True)
+            zone.connect("notify::selected", lambda w, _: run(
+                ["timedatectl", "set-timezone", zones[w.get_selected()]], report)
+                if w.get_selected() < len(zones) else None)
+    run(["timedatectl", "show", "-p", "Timezone", "--value"], zone_loaded)
+    app.settings_row(group, "Time Zone", "Select the system time zone.", zone)
+    schema = clock.props.settings_schema
+    for title, key in (("Show Date", "clock-show-date"), ("Show Weekday", "clock-show-weekday"),
+                       ("Show Seconds", "clock-show-seconds")):
+        if schema.has_key(key):
+            toggle = Gtk.Switch(active=clock.get_boolean(key))
+            toggle.connect("notify::active", lambda w, _, k=key: clock.set_boolean(k, w.get_active()))
+            app.settings_row(group, title, "Display this information in the menu bar clock.", toggle)
+    box.append(status)
+    return box

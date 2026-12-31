@@ -5,7 +5,23 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import tempfile
 import urllib.request
+from pathlib import Path
+
+
+def verify_release_signature(sums: bytes, signature: bytes, keyring: str) -> None:
+    """Reject unsigned releases and releases without the pinned keyring."""
+    if not Path(keyring).is_file():
+        raise ValueError("The Zenova update signing key is missing.")
+    with tempfile.TemporaryDirectory() as folder:
+        data, sig = Path(folder) / "sums", Path(folder) / "sig"
+        data.write_bytes(sums)
+        sig.write_bytes(signature)
+        result = subprocess.run(["gpgv", "--keyring", keyring, str(sig), str(data)],
+                                capture_output=True, timeout=30, check=False)
+        if result.returncode:
+            raise ValueError("The Zenova update signature is not valid.")
 
 
 def is_newer_version(candidate: str, installed: str) -> bool:

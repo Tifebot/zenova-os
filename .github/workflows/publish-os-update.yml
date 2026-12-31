@@ -23,16 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          if [ -z "$FEED_SIGNING_KEY" ]; then
+            echo "ERROR: FEED_SIGNING_KEY is required to publish signed updates." >&2
+            exit 1
+          fi
           sh scripts/build-files.sh
           mkdir dist
           v="0.1.${GITHUB_RUN_NUMBER}"
           sh config/includes.chroot/usr/share/zenova/make-system-deb.sh \
             "$v" config/includes.chroot "dist/zenova-system_${v}_all.deb"
           (cd dist && sha256sum -- *.deb > SHA256SUMS)
-          if [ -n "$FEED_SIGNING_KEY" ]; then
-            echo "$FEED_SIGNING_KEY" | gpg --batch --import
-            gpg --batch --yes --armor --detach-sign dist/SHA256SUMS
-          fi
+          printf '%s\n' "$FEED_SIGNING_KEY" | gpg --batch --import
+          gpg --batch --yes --armor --detach-sign dist/SHA256SUMS
+          gpgv --keyring "$PWD/config/includes.chroot/usr/share/zenova/update-key.gpg" \
+            dist/SHA256SUMS.asc dist/SHA256SUMS
           gh release view zenova-os-update >/dev/null 2>&1 || gh release create zenova-os-update \
             --title "Zenova OS updates" --notes "System updates" --prerelease
           gh release upload zenova-os-update dist/* --clobber

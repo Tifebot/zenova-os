@@ -9,3 +9,6 @@ config/chroot
 config/bootstrap
 /config/includes.chroot/usr/bin/zenova-files
 apps/*/target/
+__pycache__/
+*.py[cod]
+/.env

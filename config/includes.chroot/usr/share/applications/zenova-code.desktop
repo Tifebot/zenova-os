@@ -2,7 +2,7 @@
 Name=Zenova Code
 Comment=Code editor with terminal and git status
 Exec=zenova-code %F
-Icon=utilities-terminal
+Icon=org.zenova.Code
 Terminal=false
 Type=Application
 Categories=Development;IDE;TextEditor;

@@ -14,6 +14,21 @@ SPEC.loader.exec_module(CORE)
 
 
 class UpdateCoreTests(unittest.TestCase):
+    def test_signature_requires_pinned_key_and_valid_signature(self):
+        import tempfile
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as folder:
+            key = Path(folder) / "key.gpg"
+            with self.assertRaisesRegex(ValueError, "key is missing"):
+                CORE.verify_release_signature(b"sums", b"signature", str(key))
+            key.write_bytes(b"key")
+            with patch.object(CORE.subprocess, "run", return_value=SimpleNamespace(returncode=1)):
+                with self.assertRaisesRegex(ValueError, "signature is not valid"):
+                    CORE.verify_release_signature(b"sums", b"signature", str(key))
+            with patch.object(CORE.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as verify:
+                CORE.verify_release_signature(b"sums", b"signature", str(key))
+                self.assertEqual(verify.call_args.args[0][:3], ["gpgv", "--keyring", str(key)])
+
     def test_version_compare_uses_debian_ordering(self):
         self.assertTrue(CORE.is_newer_version("1.0.9", "1.0.8"))
         self.assertFalse(CORE.is_newer_version("1.0.8", "1.0.9"))

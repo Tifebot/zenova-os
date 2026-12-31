@@ -1,0 +1,28 @@
+/* Obsidian & Frosted Ice, from the Stitch specifications. */
+window.zu-window { background: #14171d; color: #e2e4ed; }
+window.zu-window headerbar { background: #101319; color: #e2e4ed; border-bottom: 1px solid #474c58; min-height: 46px; box-shadow: none; }
+.zu-header-label { font-size: 12px; font-weight: 600; letter-spacing: 0.5px; }
+.zu-identity { padding: 8px 0 16px; }
+.zu-brand { font-size: 17px; font-weight: 700; }
+.zu-picture { border-radius: 12px; }
+.zu-nav { padding: 8px 12px; border: none; border-radius: 12px; background: transparent; color: #c7ccdb; box-shadow: none; font-weight: 600; }
+.zu-nav:hover { background: #272c36; color: #f3f5ff; }
+.zu-nav.zu-active, .zu-nav.zu-active:hover { background: #3b6fe8; color: #ffffff; }
+.zu-heading { font-size: 21px; font-weight: 600; color: #e2e4ed; }
+.zu-hero { background: #1e2128; border: 1px solid #474c58; border-radius: 24px; padding: 24px; }
+.zu-card { background: #1e2128; border: 1px solid #474c58; border-radius: 16px; padding: 16px; }
+.zu-kicker { font-family: monospace; font-size: 11px; color: #b3c5ff; }
+.zu-display { font-size: 38px; font-weight: 600; color: #e2e4ed; }
+.zu-muted { color: #c1c6d4; font-size: 12px; }
+.zu-primary { background: #3b6fe8; color: white; border: none; border-radius: 99px; padding: 8px 20px; font-weight: 600; }
+.zu-primary:hover { background: #527ff0; }
+.zu-secondary { background: #292d35; color: #e2e4ed; border: 1px solid #474c58; border-radius: 99px; padding: 7px 16px; }
+.zu-sidebar { background: #101319; border-right: 1px solid #474c58; padding: 12px 16px; }
+.zu-spec { font-family: monospace; font-size: 10px; color: #b3c5ff; }
+.zu-player { background: #101319; border-top: 1px solid #474c58; padding: 10px 20px; }
+.zu-window entry, .zu-window searchentry { background: #1e2128; color: #e2e4ed; border: 1px solid #474c58; border-radius: 12px; }
+.zu-window.zu-light { background: #faf8ff; color: #191b23; }
+.zu-light .zu-sidebar, .zu-light .zu-player, .zu-light headerbar { background: #f3f3fd; color: #191b23; }
+.zu-light .zu-card, .zu-light .zu-hero { background: #ffffff; color: #191b23; border-color: #d9d9e4; }
+.zu-light .zu-heading, .zu-light .zu-display, .zu-light .zu-muted, .zu-light .zu-nav { color: #252a38; }
+.zu-light .zu-nav.zu-active { color: #ffffff; }

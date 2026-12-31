@@ -19,6 +19,11 @@ done
 for p in \
   usr/lib/zenova \
   usr/share/zenova \
+  usr/share/icons/hicolor/256x256/apps/org.zenova.Music.png \
+  usr/share/icons/hicolor/256x256/apps/org.zenova.Store.png \
+  usr/share/icons/hicolor/256x256/apps/org.zenova.Notes.png \
+  usr/share/icons/hicolor/256x256/apps/org.zenova.Code.png \
+  usr/share/icons/hicolor/256x256/apps/org.zenova.Settings.png \
   usr/share/plymouth/themes/zenova \
   usr/local/bin/zenova-launchpad \
   usr/local/bin/zenova-wallpaper \

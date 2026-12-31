@@ -172,6 +172,8 @@ def partition_eligibility(*, role: str, size_bytes: int, mounted_other: bool, on
         return False, "Swap space. Pick a different partition."
     if role == "container":
         return False, "Extended partition container."
+    if mounted_other:
+        return False, "This partition is mounted. Unmount it before installing."
     if size_bytes < MIN_GIB * 1024**3:
         return False, f"Too small. Zenova needs at least {MIN_GIB} GB."
     if fstype in ("crypto_LUKS", "BitLocker"):
@@ -206,7 +208,10 @@ def lsblk() -> list[dict]:
 
 
 def disk_sectors(dev: str) -> int:
-    return int(run(["blockdev", "--getsz", dev], quiet=True).out.strip())
+    # --getsz always reports 512-byte units, even on 4Kn disks.
+    size = int(run(["blockdev", "--getsize64", dev], quiet=True).out.strip())
+    sector = int(run(["blockdev", "--getss", dev], quiet=True).out.strip())
+    return size // sector
 
 
 def read_table(dev: str) -> Table | None:
@@ -355,8 +360,6 @@ def find_item(inv: dict, *, partition: str | None = None, free: str | None = Non
 def choose_esp(inv: dict, drive: dict, override: str | None) -> str | None:
     if not inv["uefi"]:
         return None
-    if override:
-        return override
     cands = []
     for d in inv["drives"]:
         if d["live_usb"]:
@@ -364,6 +367,10 @@ def choose_esp(inv: dict, drive: dict, override: str | None) -> str | None:
         for it in d["items"]:
             if it["kind"] == "partition" and it["role"] == "esp":
                 cands.append((d["path"] != drive["path"], it["node"]))
+    if override:
+        if override not in {node for _, node in cands}:
+            raise InstallError("The selected EFI partition is not available on an eligible drive.")
+        return override
     return sorted(cands)[0][1] if cands else None
 
 
@@ -458,6 +465,10 @@ class Installer:
         self.esp = choose_esp(inv, drive, a.esp)
         self.node = item.get("node")
         self.created = False
+        self.disk_work_started = False
+        self.efi_work_started = False
+        self.esp_backup = None
+        self.backup_dir = None
         self.efi_before = efi_state()
         self.report: dict = {"disk": self.disk}
         self.pre: dict = {}
@@ -471,17 +482,35 @@ class Installer:
             raise InstallError("No EFI partition was found. Zenova needs one to start your computer.")
         if self.drive["live_usb"]:
             raise InstallError("That is the USB drive Zenova started from.")
-        release_automounts(self.disk)
+        if run(["findmnt", "-rn", "--mountpoint", self.target], check=False, quiet=True).returncode == 0:
+            raise InstallError("The installation target is already mounted.")
         if it["kind"] == "partition":
             for mp in mountpoints_of(self.node):
                 raise InstallError(f"{self.node} is in use ({mp}).")
         # remember what must not change
         table = read_table(self.disk)
+        if table is None:
+            raise InstallError("The disk partition table could not be read. Refresh the list and try again.")
+        if it["kind"] == "partition" and not any(p.node == self.node and p.start == it["start"]
+                                                   and p.size * table.sector == it["size"] for p in table.parts):
+            raise InstallError("The chosen partition changed. Refresh the list and choose again.")
+        if it["kind"] == "free" and (it["start"], it["sectors"]) not in free_regions(table):
+            raise InstallError("The chosen free space changed. Refresh the list and choose again.")
         self.pre["table"] = {p.node: (p.start, p.size, p.type, p.uuid) for p in (table.parts if table else ())
                              if p.node != self.node}
         if self.esp:
+            ok, why = esp_info(self.esp, mountpoints_of(self.esp))
+            if not ok:
+                raise InstallError(why)
             with Mount(self.esp, "/mnt/zenova-esp", "-o", "ro"):
                 self.pre["esp"] = snapshot_tree("/mnt/zenova-esp")
+                directory = Path("/mnt/zenova-esp/EFI/Zenova")
+                if directory.exists():
+                    if not (directory / ".zenova-owner").is_file():
+                        raise InstallError("An unrecognized EFI/Zenova directory already exists.")
+                    self.backup_dir = Path(tempfile.mkdtemp(prefix="zenova-efi-backup-"))
+                    self.esp_backup = self.backup_dir / "Zenova"
+                    shutil.copytree(directory, self.esp_backup)
 
     # --- disk work
     def make_partition(self):
@@ -580,6 +609,7 @@ class Installer:
         t = self.target
         self.chroot("update-initramfs", "-u", "-k", "all")
         if self.uefi:
+            self.efi_work_started = True
             owner = t / "boot/efi/EFI/Zenova/.zenova-owner"
             if (t / "boot/efi/EFI/Zenova").exists() and owner.exists():
                 shutil.rmtree(t / "boot/efi/EFI/Zenova")  # a previous Zenova install of ours
@@ -633,11 +663,14 @@ class Installer:
         log("install failed: restoring the boot order and removing what this run added")
         self.cleanup_mounts()
         self.restore_efi()
-        if self.esp:
+        if self.esp and self.efi_work_started:
             with Mount(self.esp, "/mnt/zenova-esp"):
-                owner = Path("/mnt/zenova-esp/EFI/Zenova/.zenova-owner")
-                if owner.exists() or self.created:
-                    shutil.rmtree("/mnt/zenova-esp/EFI/Zenova", ignore_errors=True)
+                directory = Path("/mnt/zenova-esp/EFI/Zenova")
+                if directory.exists():
+                    shutil.rmtree(directory)
+                if self.esp_backup:
+                    directory.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(self.esp_backup, directory)
         if self.created and self.node:
             run(["sfdisk", "--delete", self.disk, re.search(r"(\d+)$", self.node).group(1)], check=False)
 
@@ -648,7 +681,8 @@ class Installer:
         if self.esp and "esp" in self.pre:
             with Mount(self.esp, "/mnt/zenova-esp", "-o", "ro"):
                 after = snapshot_tree("/mnt/zenova-esp")
-            res["efi_files_preserved"] = all(after.get(k) == v for k, v in self.pre["esp"].items())
+            res["efi_files_preserved"] = all(after.get(k) == v for k, v in self.pre["esp"].items()
+                                             if not k.startswith("EFI/Zenova/"))
             res["zenova_loader_present"] = any(k.startswith("EFI/Zenova/") for k in after)
         res["ok"] = all(v for v in res.values())
         self.report["checks"] = res
@@ -659,6 +693,7 @@ class Installer:
         step(2, "Checking your drives")
         self.preflight()
         step(6, "Preparing the partition")
+        self.disk_work_started = True
         if self.item["kind"] == "free":
             self.make_partition()
         self.format_target()
@@ -696,6 +731,8 @@ def cmd_install(a) -> int:
     pw = Path(a.password_file).read_text().rstrip("\n") if a.password_file else ""
     if len(pw) < 8:
         raise InstallError("password must be at least 8 characters")
+    if "\n" in pw or "\r" in pw or "\0" in pw:
+        raise InstallError("password must not contain line breaks or null characters")
     a.password = pw
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", a.user or "") or a.user == "root":
         raise InstallError("invalid username")
@@ -708,12 +745,26 @@ def cmd_install(a) -> int:
     if a.confirm != want:
         raise InstallError("confirmation phrase did not match; nothing was changed")
     inst = Installer(a, inv, drive, item)
+    clean_backup = True
     try:
         inst.run()
     except Exception:
-        if not a.keep_on_failure:
-            inst.rollback_partial()
+        if inst.disk_work_started and a.keep_on_failure:
+            clean_backup = False
+            if inst.backup_dir:
+                log(f"EFI backup retained at {inst.backup_dir}")
+        if inst.disk_work_started and not a.keep_on_failure:
+            try:
+                inst.rollback_partial()
+            except Exception:
+                clean_backup = False
+                if inst.backup_dir:
+                    log(f"EFI backup retained at {inst.backup_dir}")
+                raise
         raise
+    finally:
+        if inst.backup_dir and clean_backup:
+            shutil.rmtree(inst.backup_dir, ignore_errors=True)
     inst.report["result"] = "installed"
     if a.report:
         Path(a.report).write_text(json.dumps(inst.report, indent=2))

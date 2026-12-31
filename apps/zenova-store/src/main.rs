@@ -1,5 +1,7 @@
 //! Zenova Store: native GTK 4 app store backed by APT and Flatpak.
-use gtk::{gdk, gio, glib, pango, prelude::*};
+use gtk::{gio, glib, pango, prelude::*};
+#[path = "../../zenova-ui/ui.rs"]
+mod ui;
 use std::{
     cell::RefCell,
     fs,
@@ -19,6 +21,9 @@ struct StoreApp {
 }
 
 const CATALOG: &[StoreApp] = &[
+    StoreApp { name: "Zenova Music", pkg: "zenova-system", category: "Built-in", subtitle: "Local music player", icon: "audio-x-generic-symbolic", color: "zs-blue", exec: "zenova-music" },
+    StoreApp { name: "Zenova Notes", pkg: "zenova-system", category: "Built-in", subtitle: "Notes and checklists", icon: "accessories-text-editor-symbolic", color: "zs-blue", exec: "zenova-notes" },
+    StoreApp { name: "Zenova Code", pkg: "zenova-system", category: "Built-in", subtitle: "Developer workspace", icon: "utilities-terminal-symbolic", color: "zs-blue", exec: "zenova-code" },
     StoreApp { name: "Blender", pkg: "blender", category: "Create", subtitle: "3D creation & rendering suite", icon: "applications-graphics-symbolic", color: "zs-amber", exec: "blender" },
     StoreApp { name: "GIMP", pkg: "gimp", category: "Create", subtitle: "Image manipulation & retouching", icon: "applications-graphics-symbolic", color: "zs-slate", exec: "gimp" },
     StoreApp { name: "Inkscape", pkg: "inkscape", category: "Create", subtitle: "Vector illustration studio", icon: "applications-graphics-symbolic", color: "zs-indigo", exec: "inkscape" },
@@ -42,6 +47,7 @@ struct App {
     query: RefCell<String>,
     updates_count: RefCell<usize>,
     updates_list: RefCell<Vec<String>>,
+    selected: RefCell<Option<StoreApp>>,
 }
 
 fn os_version() -> String {
@@ -77,19 +83,6 @@ fn apt_updates() -> Vec<String> {
         .collect()
 }
 
-fn sync_theme(window: &gtk::ApplicationWindow) {
-    let settings = gio::Settings::new("org.gnome.desktop.interface");
-    let apply = |win: &gtk::ApplicationWindow, s: &gio::Settings| {
-        if s.string("color-scheme") == "prefer-dark" {
-            win.add_css_class("zenova-dark");
-        } else {
-            win.remove_css_class("zenova-dark");
-        }
-    };
-    apply(window, &settings);
-    let win = window.clone();
-    settings.connect_changed(Some("color-scheme"), move |s, _| apply(&win, s));
-}
 
 impl App {
     fn show_msg(&self, msg: &str) {
@@ -117,62 +110,24 @@ impl App {
         });
     }
 
-    fn side_btn(self: &Rc<Self>, label: &str, icon_name: &str, badge: Option<usize>, active: bool) {
-        let row = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(8).build();
-        let img = gtk::Image::from_icon_name(icon_name);
-        img.set_pixel_size(15);
-        img.add_css_class("zs-side-icon");
-        row.append(&img);
-        row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).build());
-        if let Some(n) = badge.filter(|&n| n > 0) {
-            row.append(&gtk::Label::builder().label(n.to_string()).css_classes(["zs-badge"]).build());
-        }
-        let btn = gtk::Button::builder().child(&row).has_frame(false).css_classes(["zs-side-btn"]).build();
-        if active {
-            btn.add_css_class("zs-active");
-        }
-        let key = label.to_string();
-        let a = self.clone();
-        btn.connect_clicked(move |_| {
-            *a.view.borrow_mut() = key.clone();
-            a.build_sidebar();
-            a.render();
-        });
-        self.sidebar.append(&btn);
-    }
-
     fn build_sidebar(self: &Rc<Self>) {
-        while let Some(c) = self.sidebar.first_child() {
-            self.sidebar.remove(&c);
-        }
+        while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
+        self.sidebar.append(&ui::identity("Zenova Store", "store-logo"));
         let view = self.view.borrow().clone();
-        let upd_n = *self.updates_count.borrow();
-        let search = gtk::SearchEntry::builder().placeholder_text("Search").margin_bottom(8).build();
-        search.set_text(&self.query.borrow());
-        let a = self.clone();
-        search.connect_search_changed(move |e| {
-            *a.query.borrow_mut() = e.text().to_string();
-            a.render();
-        });
-        self.sidebar.append(&search);
-        for (lbl, icon, badge) in [
-            ("Discover", "starred-symbolic", None),
-            ("Create", "applications-graphics-symbolic", None),
-            ("Work", "folder-documents-symbolic", None),
-            ("Develop", "utilities-terminal-symbolic", None),
-            ("Play", "applications-games-symbolic", None),
-            ("Updates", "software-update-available-symbolic", Some(upd_n)),
+        for (label, icon) in [
+            ("Discover", "compass-symbolic"), ("Apps", "view-grid-symbolic"),
+            ("Games", "applications-games-symbolic"), ("Search", "system-search-symbolic"),
+            ("Updates", "software-update-available-symbolic"), ("Account", "avatar-default-symbolic"),
         ] {
-            self.side_btn(lbl, icon, badge, view == lbl);
+            let btn = ui::nav_button(label, icon, view == label || (view == "App Detail" && label == "Apps"));
+            let app = self.clone();
+            btn.connect_clicked(move |_| {
+                *app.view.borrow_mut() = label.into();
+                app.query.borrow_mut().clear();
+                app.build_sidebar(); app.render();
+            });
+            self.sidebar.append(&btn);
         }
-        self.sidebar.append(&gtk::Box::builder().vexpand(true).build());
-        let profile = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(8).css_classes(["zs-profile"]).build();
-        profile.append(&gtk::Image::builder().icon_name("avatar-default-symbolic").pixel_size(28).build());
-        let info = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-        info.append(&gtk::Label::builder().label(current_user()).xalign(0.0).css_classes(["zs-card-title"]).build());
-        info.append(&gtk::Label::builder().label("APT & Flatpak").xalign(0.0).css_classes(["zs-muted"]).build());
-        profile.append(&info);
-        self.sidebar.append(&profile);
     }
 
     fn app_card(self: &Rc<Self>, item: &StoreApp) -> gtk::Box {
@@ -183,7 +138,7 @@ impl App {
         meta.append(&gtk::Label::builder().label(item.name).xalign(0.0).css_classes(["zs-card-title"]).build());
         meta.append(&gtk::Label::builder().label(item.subtitle).xalign(0.0).ellipsize(pango::EllipsizeMode::End).css_classes(["zs-muted"]).build());
 
-        let installed = is_installed(item.pkg);
+        let installed = item.category == "Built-in" || is_installed(item.pkg);
         let btn = gtk::Button::builder()
             .label(if installed { "Open" } else { "Get" })
             .valign(gtk::Align::Center)
@@ -200,9 +155,19 @@ impl App {
                 a.install_pkg(pkg.clone(), name.clone());
             }
         });
+        let detail = item.clone();
+        let app = self.clone();
+        let details = gtk::Button::builder().icon_name("go-next-symbolic").has_frame(false).tooltip_text("App details").build();
+        details.connect_clicked(move |_| {
+            *app.selected.borrow_mut() = Some(detail.clone());
+            *app.view.borrow_mut() = "App Detail".into();
+            app.build_sidebar(); app.render();
+        });
+        card.add_css_class("zu-card");
         card.append(&icon_box);
         card.append(&meta);
         card.append(&btn);
+        card.append(&details);
         card
     }
 
@@ -214,6 +179,35 @@ impl App {
         let query = self.query.borrow().to_lowercase();
         self.title_label.set_text(&view);
 
+        if view == "Account" {
+            self.content.append(&ui::heading("Account"));
+            let card = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+            card.add_css_class("zu-card");
+            card.append(&ui::picture("avatar", 56));
+            card.append(&gtk::Label::new(Some(&current_user())));
+            self.content.append(&card);
+            return;
+        }
+        if view == "App Detail" {
+            if let Some(item) = self.selected.borrow().clone() {
+                self.content.append(&ui::heading("App Detail"));
+                self.content.append(&self.app_card(&item));
+                let text = gtk::Label::builder().label(format!("{}\nPackage: {}", item.subtitle, item.pkg)).xalign(0.0).wrap(true).build();
+                text.add_css_class("zu-card");
+                self.content.append(&text);
+            }
+            return;
+        }
+        if view == "Search" {
+            let search = gtk::SearchEntry::builder().placeholder_text("Search apps and games").build();
+            search.set_text(&query);
+            let app = self.clone();
+            search.connect_activate(move |e| {
+                *app.query.borrow_mut() = e.text().to_string();
+                app.render();
+            });
+            self.content.append(&search);
+        }
         if view == "Updates" {
             let list = self.updates_list.borrow().clone();
             let top = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(10).build();
@@ -238,37 +232,35 @@ impl App {
         }
 
         if view == "Discover" && query.is_empty() {
-            let hero = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(16).css_classes(["zs-hero"]).build();
-            let left = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).hexpand(true).build();
-            left.append(&gtk::Label::builder().label("FEATURED").xalign(0.0).css_classes(["zs-hero-kicker"]).build());
-            left.append(&gtk::Label::builder().label(format!("Zenova OS {}", os_version())).xalign(0.0).css_classes(["zs-hero-title"]).build());
-            left.append(&gtk::Label::builder().label("Curated Debian 13 Trixie software verified for Wayland and PipeWire.").xalign(0.0).wrap(true).css_classes(["zs-hero-sub"]).build());
-            let cta = gtk::Button::builder().label("Check Updates").halign(gtk::Align::Start).margin_top(6).css_classes(["zs-primary-btn"]).build();
-            let a = self.clone();
-            cta.connect_clicked(move |_| {
-                *a.view.borrow_mut() = "Updates".to_string();
-                a.build_sidebar();
-                a.render();
-            });
-            left.append(&cta);
-            let emblem = gtk::Box::builder().css_classes(["zs-hero-icon"]).width_request(76).height_request(76).valign(gtk::Align::Center).build();
-            emblem.append(&gtk::Image::builder().icon_name("system-software-install-symbolic").pixel_size(34).halign(gtk::Align::Center).valign(gtk::Align::Center).hexpand(true).vexpand(true).build());
-            hero.append(&left);
-            hero.append(&emblem);
+            let hero = gtk::Box::new(gtk::Orientation::Horizontal, 24);
+            hero.add_css_class("zu-hero");
+            let copy = gtk::Box::new(gtk::Orientation::Vertical, 12);
+            copy.set_hexpand(true);
+            copy.set_valign(gtk::Align::Center);
+            copy.append(&gtk::Label::builder().label("EDITOR’S CHOICE  ·  ZENOVA OS").xalign(0.0).css_classes(["zu-kicker"]).build());
+            copy.append(&gtk::Label::builder().label("Zenova Code").xalign(0.0).css_classes(["zu-display"]).build());
+            copy.append(&gtk::Label::builder().label("A native workspace for editing, exploring and running your projects.").xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
+            let open = gtk::Button::builder().label("Open").halign(gtk::Align::Start).css_classes(["zu-primary"]).build();
+            open.connect_clicked(|_| { let _ = Command::new("zenova-code").spawn(); });
+            copy.append(&open);
+            hero.append(&copy);
+            let art = ui::picture("studio", 260);
+            art.set_size_request(320, 180);
+            hero.append(&art);
             self.content.append(&hero);
         }
 
         let items: Vec<&StoreApp> = CATALOG
             .iter()
-            .filter(|i| view == "Discover" || i.category == view)
+            .filter(|i| match view.as_str() { "Discover" | "Apps" | "Search" => true, "Games" => i.category == "Play", _ => false })
             .filter(|i| query.is_empty() || i.name.to_lowercase().contains(&query) || i.subtitle.to_lowercase().contains(&query))
             .collect();
         let sec = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).margin_top(6).build();
-        sec.append(&gtk::Label::builder().label("Essential Apps").xalign(0.0).hexpand(true).css_classes(["zs-section"]).build());
+        sec.append(&gtk::Label::builder().label(if view == "Discover" { "Essential OS Apps" } else { &view }).xalign(0.0).hexpand(true).css_classes(["zs-section"]).build());
         sec.append(&gtk::Label::builder().label(format!("{} apps", items.len())).css_classes(["zs-muted"]).build());
         self.content.append(&sec);
 
-        let grid = gtk::Grid::builder().column_spacing(12).row_spacing(10).column_homogeneous(true).build();
+        let grid = gtk::Grid::builder().column_spacing(16).row_spacing(16).column_homogeneous(true).build();
         for (idx, item) in items.iter().enumerate() {
             grid.attach(&self.app_card(item), (idx % 2) as i32, (idx / 2) as i32, 1, 1);
         }
@@ -277,46 +269,19 @@ impl App {
 }
 
 const CSS: &str = r#"
-window.zs-win { background: #ffffff; color: #1d1d1f; }
-.zs-sidebar { background: #f2f2f5; border-right: 1px solid #e1e1e6; padding: 12px 10px; }
-.zs-side-btn { padding: 7px 10px; border-radius: 8px; font-size: 13px; }
-.zs-side-btn.zs-active { background: #e3e5eb; font-weight: 600; }
-.zs-side-icon { color: #0a74da; }
-.zs-badge { background: #0a74da; color: #ffffff; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
-.zs-profile { padding: 8px; border-top: 1px solid #e1e1e6; }
-.zs-topbar { background: #ffffff; border-bottom: 1px solid #ececf0; padding: 12px 22px; }
-.zs-title { font-size: 19px; font-weight: 750; }
-.zs-pill { background: #ececf1; color: #52525b; border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
-.zs-content { padding: 18px 22px; }
-.zs-hero { background: #16181f; color: #ffffff; border-radius: 16px; padding: 24px 26px; }
-.zs-hero-kicker { color: #6ab0ff; font-size: 11px; font-weight: 700; }
-.zs-hero-title { font-size: 23px; font-weight: 750; }
-.zs-hero-sub { color: #b9c0cc; font-size: 12.5px; }
-.zs-hero-icon { background: #3b4cca; border-radius: 16px; color: #ffffff; }
-.zs-primary-btn { background: #0a74da; color: #ffffff; border-radius: 99px; padding: 6px 18px; font-weight: 650; border: none; }
-.zs-section { font-size: 14px; font-weight: 700; }
-.zs-app-card { background: #f7f7fa; border: 1px solid #e7e7ec; border-radius: 12px; padding: 12px; }
-.zs-icon-box { border-radius: 11px; color: #ffffff; }
-.zs-blue { background: #0a74da; } .zs-amber { background: #c06010; } .zs-purple { background: #6f42c1; }
-.zs-slate { background: #262930; } .zs-green { background: #238636; } .zs-rose { background: #cf222e; } .zs-indigo { background: #434190; }
-.zs-card-title { font-size: 13px; font-weight: 650; }
-.zs-muted { font-size: 11.5px; color: #71717a; }
-.zs-get-btn { background: #ffffff; color: #0a74da; border: 1px solid #d4d4dc; border-radius: 99px; padding: 4px 14px; font-weight: 650; font-size: 12px; }
-.zs-open-btn { background: #e8e8ee; color: #1d1d1f; border: none; border-radius: 99px; padding: 4px 14px; font-weight: 650; font-size: 12px; }
 
-window.zs-win.zenova-dark { background: #1e1e22; color: #f0f0f3; }
-.zenova-dark .zs-sidebar { background: #26262b; border-right-color: #38383f; }
-.zenova-dark .zs-side-btn.zs-active { background: #363640; }
-.zenova-dark .zs-topbar { background: #1e1e22; border-bottom-color: #34343c; }
-.zenova-dark .zs-pill { background: #32323a; color: #d4d4dc; }
-.zenova-dark .zs-app-card { background: #2a2a31; border-color: #3c3c44; }
-.zenova-dark .zs-get-btn { background: #34343d; color: #6ab0ff; border-color: #4a4a55; }
-.zenova-dark .zs-open-btn { background: #3c3c46; color: #f0f0f3; }
-.zenova-dark .zs-muted { color: #a0a0aa; }
+.zs-sidebar { background: #101319; }
+.zs-content { padding: 24px; }
+.zs-app-card { padding: 14px; }
+.zs-icon-box, .zs-icon-box.zs-blue, .zs-icon-box.zs-indigo, .zs-icon-box.zs-green, .zs-icon-box.zs-amber, .zs-icon-box.zs-slate, .zs-icon-box.zs-rose { background: #293b59; color: #b3c5ff; border-radius: 12px; }
+.zs-card-title { font-size: 15px; font-weight: 600; }
+.zs-muted { color: #c1c6d4; font-size: 12px; }
+.zs-get-btn, .zs-open-btn, .zs-primary-btn { background: #292d35; color: #b3c5ff; border-radius: 99px; padding: 5px 14px; }
+
 "#;
 
 fn build(application: &gtk::Application) {
-    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).css_classes(["zs-sidebar"]).width_request(210).build();
+    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).css_classes(["zs-sidebar"]).width_request(240).build();
     let title_label = gtk::Label::builder().label("Discover").css_classes(["zs-title"]).build();
     let topbar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(10).css_classes(["zs-topbar"]).build();
     topbar.append(&title_label);
@@ -328,8 +293,8 @@ fn build(application: &gtk::Application) {
     main.append(&topbar);
     main.append(&gtk::ScrolledWindow::builder().child(&content).vexpand(true).build());
 
-    let split = gtk::Paned::builder().start_child(&sidebar).end_child(&main).position(210).shrink_start_child(false).build();
-    let header = gtk::HeaderBar::builder().decoration_layout("close,minimize,maximize:").title_widget(&gtk::Label::new(Some("Zenova Store"))).build();
+    let split = gtk::Paned::builder().start_child(&sidebar).end_child(&main).position(240).shrink_start_child(false).build();
+    let header = ui::header("STORE");
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Store")
@@ -340,10 +305,8 @@ fn build(application: &gtk::Application) {
         .build();
     window.set_titlebar(Some(&header));
 
-    let css = gtk::CssProvider::new();
-    css.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gdk::Display::default().unwrap(), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-    sync_theme(&window);
+    sidebar.add_css_class("zu-sidebar");
+    ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
         window,
@@ -354,6 +317,7 @@ fn build(application: &gtk::Application) {
         query: RefCell::new(String::new()),
         updates_count: RefCell::new(0),
         updates_list: RefCell::new(Vec::new()),
+        selected: RefCell::new(None),
     });
     app.build_sidebar();
     app.render();

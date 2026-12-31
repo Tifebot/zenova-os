@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search — Zenova Music</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body min-h-screen">
+  <div class="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface">
+    <header class="h-12 px-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-xs" aria-hidden="true">
+          <span class="w-3 h-3 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest"></span>
+          <span class="w-3 h-3 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest"></span>
+          <span class="w-3 h-3 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest"></span>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">ZENOVA OS 4.2 • MUSIC</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">1280×1024 • Rail 240px • Dock 88px • #11131A</span>
+        <a href="../profile/Profile.html" aria-label="Listener Profile" class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+          <img src="../../images/avatar_listener.jpg" alt="Aria Chen" class="w-6 h-6 rounded-full object-cover">
+          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Aria Chen</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0">
+      <aside class="w-60 shrink-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg min-h-screen pb-28">
+        <div class="flex flex-col gap-gutter-lg">
+          <a href="../home/Home.html" class="flex items-center gap-gutter-sm px-gutter-sm">
+            <img src="../../images/zenova_music_logo.jpg" alt="Zenova Music" class="w-10 h-10 rounded-md object-cover border border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Zenova Music</span>
+          </a>
+
+          <nav aria-label="Primary" class="flex flex-col gap-gutter-xs">
+            <a href="../home/Home.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+              <span data-design-text-token="label-lg">Home</span>
+            </a>
+            <a href="../explore/Explore.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">explore</span>
+              <span data-design-text-token="label-lg">Explore</span>
+            </a>
+            <a href="../rooms/Rooms.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">graphic_eq</span>
+              <span data-design-text-token="label-lg">Rooms</span>
+            </a>
+            <a href="../search/Search.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">search</span>
+              <span data-design-text-token="label-lg">Search</span>
+            </a>
+            <a href="../library/Library.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">library_music</span>
+              <span data-design-text-token="label-lg">Library</span>
+            </a>
+            <a href="../now-playing/NowPlaying.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">play_circle</span>
+              <span data-design-text-token="label-lg">Now Playing</span>
+            </a>
+            <a href="../profile/Profile.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+              <span data-design-text-token="label-lg">Profile</span>
+            </a>
+            <a href="../settings/Settings.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+              <span data-design-text-token="label-lg">Settings</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">SPECS • 24px GRID</span>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-4 h-4 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant"></span>
+            <span class="w-4 h-4 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"></span>
+            <span class="w-4 h-4 rounded-sm bg-light-primary-container dark:bg-dark-primary-container"></span>
+            <span class="w-4 h-4 rounded-sm bg-light-primary dark:bg-dark-primary"></span>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">R: 16px • Pad: 24px</span>
+        </div>
+      </aside>
+
+      <main class="flex-1 min-w-0 p-gutter-lg pb-28 flex flex-col gap-gutter-xl">
+        <header class="flex flex-col gap-gutter-md">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">Search</h1>
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs max-w-2xl">
+            <span class="sr-only">Search catalog</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-4 text-light-on-surface-variant dark:text-dark-on-surface-variant text-title-lg">search</span>
+              <input type="search" value="Kaelen Vance" placeholder="Artists, tracks, spatial mixes, or rooms..." class="w-full pl-12 pr-gutter-md py-gutter-sm rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface placeholder-light-on-surface-variant dark:placeholder-dark-on-surface-variant font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-0">
+            </div>
+          </label>
+        </header>
+
+        <section class="grid grid-cols-12 gap-gutter-lg">
+          <!-- Top Result -->
+          <div class="col-span-5 flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Top Result</h2>
+            <a href="../now-playing/NowPlaying.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <img src="../../images/album_midnight_echo.jpg" alt="Kaelen Vance" class="w-28 h-28 rounded-md object-cover">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Kaelen Vance</h3>
+                <p class="font-mono text-mono-sm text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">ARTIST • 1.4M MONTHLY LISTENERS</p>
+              </div>
+            </a>
+          </div>
+
+          <!-- Matching Tracks -->
+          <div class="col-span-7 flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Tracks</h2>
+            <div class="flex flex-col gap-gutter-xs">
+              <a href="../now-playing/NowPlaying.html" class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <img src="../../images/album_midnight_echo.jpg" alt="Midnight Echoes" class="w-12 h-12 rounded-sm object-cover">
+                  <div>
+                    <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Midnight Echoes</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Kaelen Vance • Spatial Mix</p>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">04:18</span>
+              </a>
+              <a href="../now-playing/NowPlaying.html" class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <img src="../../images/album_velvet_horizon.jpg" alt="Glass Meridian" class="w-12 h-12 rounded-sm object-cover">
+                  <div>
+                    <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Glass Meridian</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Kaelen Vance, Mira Sol</p>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">05:04</span>
+              </a>
+              <a href="../now-playing/NowPlaying.html" class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <img src="../../images/album_kinetic_pulse.jpg" alt="Subzero Drift" class="w-12 h-12 rounded-sm object-cover">
+                  <div>
+                    <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Subzero Drift</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Kaelen Vance • 24-bit</p>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">03:52</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="h-22 px-gutter-lg py-gutter-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-lg fixed bottom-0 left-0 right-0 z-30">
+      <div class="flex items-center gap-gutter-md min-w-0 w-72">
+        <img src="../../images/album_midnight_echo.jpg" alt="Now Playing" class="w-14 h-14 rounded-md object-cover shrink-0">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Midnight Echoes</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Kaelen Vance</p>
+        </div>
+      </div>
+
+      <div class="flex-1 max-w-xl flex flex-col items-center gap-gutter-xs">
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" aria-label="Shuffle" class="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shuffle</span>
+          </button>
+          <button type="button" aria-label="Previous track" class="text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">skip_previous</span>
+          </button>
+          <button type="button" aria-label="Pause" class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">pause</span>
+          </button>
+          <button type="button" aria-label="Next track" class="text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">skip_next</span>
+          </button>
+          <button type="button" aria-label="Repeat" class="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">repeat</span>
+          </button>
+        </div>
+        <div class="w-full flex items-center gap-gutter-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">01:42</span>
+          <div class="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+            <div class="w-2/5 h-full rounded-full bg-light-primary-container dark:bg-dark-primary-container"></div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">04:18</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-gutter-md w-72">
+        <span class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">SPATIAL • 24-BIT</span>
+        <a href="../now-playing/NowPlaying.html" aria-label="Expand Now Playing" class="w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">open_in_full</span>
+        </a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

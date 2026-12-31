@@ -14,7 +14,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
-from update_core import MAX_OS_PACKAGE_BYTES, friendly_error, human_size, is_newer_version, verify_sha256_file
+from update_core import (MAX_OS_PACKAGE_BYTES, friendly_error, human_size, is_newer_version,
+                         verify_release_signature, verify_sha256_file)
 
 OS_BASE = "https://github.com/Tifebot/zenova-os/releases/download/zenova-os-update/"
 OS_KEY = "/usr/share/zenova/update-key.gpg"
@@ -33,20 +34,13 @@ def _download(url: str, limit: int) -> bytes:
 def find_os_release():
     """Newest (version, url, sha256) of the Zenova system package."""
     sums = _download(OS_BASE + "SHA256SUMS", 64_000)
-    if os.path.exists(OS_KEY):
-        with tempfile.TemporaryDirectory() as folder:
-            data, sig = os.path.join(folder, "sums"), os.path.join(folder, "sig")
-            with open(data, "wb") as handle:
-                handle.write(sums)
-            with open(sig, "wb") as handle:
-                handle.write(_download(OS_BASE + "SHA256SUMS.asc", 16_000))
-            if subprocess.run(["gpgv", "--keyring", OS_KEY, sig, data],
-                              capture_output=True, timeout=30, check=False).returncode:
-                raise ValueError("The Zenova update signature is not valid.")
+    verify_release_signature(sums, _download(OS_BASE + "SHA256SUMS.asc", 16_000), OS_KEY)
     newest = None
     for line in sums.decode("utf-8").splitlines():
         parts = line.split()
         match = OS_ASSET.fullmatch(parts[1].lstrip("*")) if len(parts) == 2 else None
+        if match and not re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+            raise ValueError("The Zenova update checksum is invalid.")
         if match and (newest is None or is_newer_version(match.group(1), newest[0])):
             newest = (match.group(1), OS_BASE + match.group(0), parts[0])
     if newest is None:

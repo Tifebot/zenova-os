@@ -5,6 +5,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch, Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 INST = ROOT / "config/includes.chroot/usr/lib/zenova/installer"
@@ -108,6 +109,12 @@ class InventoryTests(unittest.TestCase):
         d, it = engine.find_item(self.inv, partition="/dev/nvme0n1p3")
         self.assertEqual(engine.choose_esp(self.inv, d, None), "/dev/nvme0n1p1")
 
+    def test_esp_override_must_be_an_efi_partition(self):
+        drive = self.inv["drives"][0]
+        with self.assertRaisesRegex(engine.InstallError, "EFI partition"):
+            engine.choose_esp(self.inv, drive, "/dev/nvme0n1p3")
+        self.assertEqual(engine.choose_esp(self.inv, drive, "/dev/nvme0n1p1"), "/dev/nvme0n1p1")
+
 
 class RuleTests(unittest.TestCase):
     base = dict(role="data", size_bytes=120 * GB, mounted_other=False, on_live_disk=False, uefi=True,
@@ -121,7 +128,7 @@ class RuleTests(unittest.TestCase):
 
     def test_rejections(self):
         for kw in ({"role": "esp"}, {"role": "reserved"}, {"role": "swap"}, {"size_bytes": 10 * GB},
-                   {"on_live_disk": True}, {"esp_ok": False, "esp_reason": "no efi"},
+                   {"on_live_disk": True}, {"mounted_other": True}, {"esp_ok": False, "esp_reason": "no efi"},
                    {"uefi": False, "table_label": "gpt"}):
             with self.subTest(kw=kw):
                 self.assertFalse(self.elig(**kw)[0])
@@ -139,6 +146,26 @@ class RuleTests(unittest.TestCase):
 
 
 class SafetyTests(unittest.TestCase):
+    def test_failed_preflight_does_not_roll_back_existing_install(self):
+        inv = {"uefi": False, "drives": [{"path": "/dev/sda", "live_usb": False,
+                "items": [{"kind": "partition", "node": "/dev/sda3", "eligible": False, "reason": "unsafe"}]}]}
+        args = types.SimpleNamespace(partition="/dev/sda3", free=None, user="testuser", password_file="unused",
+                                     hostname="testuser-zenova", confirm="FORMAT /dev/sda3", progress=False,
+                                     esp=None, keep_on_failure=False)
+        with patch.object(engine, "inventory", return_value=inv), \
+             patch.object(engine, "efi_state", return_value=None), \
+             patch.object(Path, "read_text", return_value="correct-horse-9"), \
+             patch.object(engine.Installer, "rollback_partial") as rollback:
+            with self.assertRaisesRegex(engine.InstallError, "unsafe"):
+                engine.cmd_install(args)
+            rollback.assert_not_called()
+
+    def test_disk_sector_count_uses_logical_sector_size(self):
+        def fake_run(cmd, **kwargs):
+            return Mock(out="4096" if "--getss" in cmd else str(4096 * 100))
+        with patch.object(engine, "run", side_effect=fake_run):
+            self.assertEqual(engine.disk_sectors("/dev/example"), 100)
+
     def test_wrong_phrase_stops_before_anything_is_touched(self):
         table, lsblk = fake_laptop()
         saved = {k: getattr(engine, k) for k in ("inventory", "Installer")}

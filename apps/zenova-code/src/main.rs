@@ -1,5 +1,7 @@
 //! Zenova Code: dark IDE with Explorer, tabs, syntax highlighting, terminal panel, and git status.
 use gtk::{gdk, gio, glib, pango, prelude::*};
+#[path = "../../zenova-ui/ui.rs"]
+mod ui;
 use std::{
     cell::RefCell,
     fs,
@@ -15,6 +17,7 @@ struct State {
     dirty: bool,
     suppress: bool,
     panel_tab: String,
+    view: String,
 }
 
 struct App {
@@ -33,6 +36,25 @@ struct App {
     term_entry: gtk::Entry,
     panel_box: gtk::Box,
     lsp_label: gtk::Label,
+    sidebar: gtk::Box,
+}
+
+fn find_matches(dir: &Path, query: &str, out: &mut Vec<PathBuf>, depth: usize) {
+    if depth > 5 || out.len() >= 100 { return; }
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name == "target" || name == "node_modules" { continue; }
+        if entry.file_type().is_ok_and(|t| t.is_dir()) { find_matches(&path, query, out, depth + 1); }
+        else if path.is_file() {
+            let small = entry.metadata().is_ok_and(|m| m.len() <= 262144);
+            if name.to_lowercase().contains(query) || (small && fs::read_to_string(&path).is_ok_and(|s| s.to_lowercase().contains(query))) {
+                out.push(path);
+            }
+        }
+        if out.len() >= 100 { break; }
+    }
 }
 
 fn lang_for(path: &Path) -> &'static str {
@@ -155,6 +177,91 @@ fn apply_highlight(buf: &gtk::TextBuffer) {
 }
 
 impl App {
+    fn build_sidebar(self: &Rc<Self>) {
+        while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
+        self.sidebar.append(&ui::identity("Zenova Code", "code-logo"));
+        let view = self.state.borrow().view.clone();
+        for (label, icon) in [
+            ("Explorer", "folder-symbolic"), ("Search", "system-search-symbolic"),
+            ("Source Control", "system-software-install-symbolic"), ("Run & Debug", "applications-development-symbolic"),
+            ("Terminal", "utilities-terminal-symbolic"), ("Extensions", "application-x-addon-symbolic"),
+        ] {
+            let btn = ui::nav_button(label, icon, view == label);
+            let app = self.clone();
+            btn.connect_clicked(move |_| {
+                app.state.borrow_mut().view = label.into();
+                app.build_sidebar();
+                app.render_tool_view();
+            });
+            self.sidebar.append(&btn);
+        }
+    }
+
+    fn render_tool_view(self: &Rc<Self>) {
+        while let Some(c) = self.tree_box.first_child() { self.tree_box.remove(&c); }
+        let view = self.state.borrow().view.clone();
+        let root = self.state.borrow().root.clone();
+        match view.as_str() {
+            "Explorer" => self.refresh_tree(),
+            "Search" => {
+                self.tree_box.append(&ui::heading("Search"));
+                let entry = gtk::SearchEntry::builder().placeholder_text("Search project files").build();
+                let app = self.clone();
+                entry.connect_activate(move |e| {
+                    let query = e.text().to_lowercase();
+                    if query.is_empty() { return; }
+                    let root = app.state.borrow().root.clone();
+                    let mut files = Vec::new();
+                    find_matches(&root, &query, &mut files, 0);
+                    while let Some(c) = app.tree_box.first_child() { app.tree_box.remove(&c); }
+                    app.tree_box.append(&ui::heading("Search results"));
+                    if files.is_empty() { app.tree_box.append(&gtk::Label::new(Some("No matches"))); }
+                    for path in files {
+                        let btn = gtk::Button::builder().label(path.strip_prefix(&root).unwrap_or(&path).display().to_string()).has_frame(false).build();
+                        let a = app.clone();
+                        btn.connect_clicked(move |_| a.open_file(path.clone()));
+                        app.tree_box.append(&btn);
+                    }
+                });
+                self.tree_box.append(&entry);
+                entry.grab_focus();
+            }
+            "Source Control" => {
+                self.tree_box.append(&ui::heading("Source Control"));
+                self.tree_box.append(&gtk::Label::builder().label(format!("Branch  ·  {}", git_branch(&root))).xalign(0.0).css_classes(["zu-muted"]).build());
+                let out = Command::new("git").arg("-C").arg(&root).args(["status", "--short"]).output();
+                let status = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_else(|| "No Git repository".into());
+                self.tree_box.append(&gtk::Label::builder().label(if status.is_empty() { "Working tree clean" } else { &status }).xalign(0.0).selectable(true).wrap(true).build());
+            }
+            "Run & Debug" => {
+                self.tree_box.append(&ui::heading("Run & Debug"));
+                let btn = gtk::Button::builder().label("Run project").css_classes(["zu-primary"]).build();
+                let app = self.clone();
+                btn.connect_clicked(move |_| {
+                    let root = app.state.borrow().root.clone();
+                    app.panel_box.set_visible(true);
+                    app.run_shell(if root.join("Cargo.toml").exists() { "cargo run" } else { "ls -la" }.into());
+                });
+                self.tree_box.append(&btn);
+                self.tree_box.append(&gtk::Label::builder().label("Cargo projects run with cargo run. Use Terminal for other commands.").wrap(true).css_classes(["zu-muted"]).build());
+            }
+            "Terminal" => {
+                self.panel_box.set_visible(true);
+                self.tree_box.append(&ui::heading("Terminal"));
+                self.tree_box.append(&gtk::Label::builder().label(root.display().to_string()).wrap(true).xalign(0.0).css_classes(["zu-muted"]).build());
+                self.term_entry.grab_focus();
+            }
+            "Extensions" => {
+                self.tree_box.append(&ui::heading("Extensions"));
+                for tool in ["rust-analyzer", "python3", "node", "git", "cargo"] {
+                    let status = if has_tool(tool) { "Available" } else { "Not installed" };
+                    self.tree_box.append(&gtk::Label::builder().label(format!("{tool}  ·  {status}")).xalign(0.0).css_classes(["zu-muted"]).build());
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn populate_dir(self: &Rc<Self>, dir: &Path, depth: usize) {
         if depth > 2 {
             return;
@@ -295,27 +402,18 @@ impl App {
 }
 
 const CSS: &str = r#"
-window.zc-win { background: #141518; color: #d8dee9; }
-.zc-topbar { background: #222328; border-bottom: 1px solid #30323a; padding: 6px 12px; }
-.zc-run { background: #30323a; color: #f0f2f5; border-radius: 7px; padding: 4px 12px; font-weight: 600; border: none; }
-.zc-pill { background: #1b1c20; border: 1px solid #343740; border-radius: 7px; padding: 4px 14px; font-size: 12px; color: #c4cad4; }
-.zc-sidebar { background: #1f2024; border-right: 1px solid #2e3037; padding: 8px 4px; }
-.zc-expl-head { font-size: 11px; font-weight: 700; color: #8c92a0; padding: 4px 8px 8px; }
-.zc-tree-btn { padding: 3px 6px; border-radius: 5px; font-size: 12.5px; color: #d0d5df; }
-.zc-tree-btn:hover { background: #2b2d34; }
-.zc-blue { color: #6cb6ff; }
-.zc-muted { color: #868c9a; }
-.zc-tabs { background: #1e1f23; border-bottom: 1px solid #2c2e35; }
-.zc-tab { padding: 7px 14px; font-size: 12px; color: #8f96a3; border-right: 1px solid #282a30; border-radius: 0; }
-.zc-tab-active { background: #141518; color: #f0f2f5; border-bottom: 2px solid #6cb6ff; }
-.zc-gutter { background: #141518; color: #545b68; font-family: monospace; font-size: 12.5px; padding: 12px 10px; }
-.zc-editor { background: #141518; color: #e2e6ee; font-family: monospace; font-size: 12.5px; padding: 12px; }
-.zc-panel { background: #1a1b1f; border-top: 1px solid #2e3037; }
-.zc-panel-head { padding: 4px 12px; border-bottom: 1px solid #282a30; font-size: 12px; }
-.zc-term { background: #141518; color: #c7d1dc; font-family: monospace; font-size: 11.5px; padding: 8px 12px; }
-.zc-term-entry { background: #18191d; color: #e8ecf2; font-family: monospace; font-size: 12px; border: none; padding: 6px 12px; }
-.zc-status { background: #202227; border-top: 1px solid #2e3037; padding: 3px 12px; font-size: 11px; color: #9aa2b0; }
-.zc-lsp { padding: 6px 10px; border-top: 1px solid #2e3037; font-size: 11px; color: #6cb6ff; }
+
+.zc-topbar, .zc-tabs, .zc-status, .zc-panel-head { background: #1e2128; color: #c1c6d4; padding: 8px 14px; border-bottom: 1px solid #474c58; }
+.zc-run { background: #3b6fe8; color: white; border-radius: 99px; padding: 5px 16px; }
+.zc-pill, .zc-tab { color: #b3c5ff; border-radius: 8px; padding: 5px 12px; font-family: monospace; }
+.zc-tab-active { background: #101319; border: 1px solid #474c58; }
+.zc-tree-btn { color: #d5d9e5; padding: 5px 8px; border-radius: 8px; }
+.zc-tree-btn:hover { background: #292d35; }
+.zc-blue { color: #b3c5ff; }
+.zc-muted { color: #c1c6d4; }
+.zc-editor, .zc-editor text, .zc-gutter, .zc-term, .zc-term text, .zc-term-entry { background: #101319; color: #e2e4ed; font-family: monospace; font-size: 13px; padding: 12px; }
+.zc-panel { background: #1e2128; border-top: 1px solid #474c58; }
+
 "#;
 
 fn build(application: &gtk::Application, start: Option<PathBuf>) {
@@ -339,9 +437,20 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     let tree_box = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(1).build();
     let lsp_text = if has_tool("rust-analyzer") { "● rust-analyzer: ready" } else { "● editor: ready" };
     let lsp_label = gtk::Label::builder().label(lsp_text).xalign(0.0).css_classes(["zc-lsp"]).build();
-    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["zc-sidebar"]).width_request(210).build();
-    sidebar.append(&gtk::ScrolledWindow::builder().child(&tree_box).vexpand(true).build());
-    sidebar.append(&lsp_label);
+    let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    sidebar.add_css_class("zu-sidebar");
+    sidebar.set_size_request(240, -1);
+    let tools = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    tools.add_css_class("zu-card");
+    tools.set_size_request(240, -1);
+    tools.set_margin_top(24);
+    tools.set_margin_bottom(24);
+    tools.set_margin_start(24);
+    tools.set_margin_end(8);
+    tools.set_valign(gtk::Align::Start);
+    tools.append(&gtk::ScrolledWindow::builder().child(&tree_box).vexpand(true).build());
+    let workspace = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    workspace.append(&tools);
 
     let tabs_bar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).css_classes(["zc-tabs"]).build();
     let gutter = gtk::Label::builder().label("1").xalign(1.0).yalign(0.0).css_classes(["zc-gutter"]).build();
@@ -365,7 +474,11 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     center.append(&gtk::ScrolledWindow::builder().child(&edit_row).vexpand(true).build());
     center.append(&panel_box);
 
-    let split = gtk::Paned::builder().start_child(&sidebar).end_child(&center).position(210).shrink_start_child(false).vexpand(true).build();
+    center.set_margin_top(24);
+    center.set_margin_end(24);
+    center.set_margin_bottom(24);
+    workspace.append(&center);
+    let split = gtk::Paned::builder().start_child(&sidebar).end_child(&workspace).position(240).shrink_start_child(false).vexpand(true).build();
     let status_left = gtk::Label::builder().label("  no git").xalign(0.0).hexpand(true).build();
     let status_pos = gtk::Label::builder().label("Ln 1, Col 1").build();
     let status_lang = gtk::Label::builder().label("Plain Text").css_classes(["zc-blue"]).build();
@@ -380,7 +493,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     root_box.append(&split);
     root_box.append(&status);
 
-    let header = gtk::HeaderBar::builder().decoration_layout("close,minimize,maximize:").title_widget(&gtk::Label::new(Some("Zenova Code"))).build();
+    let header = ui::header("CODE IDE");
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Code")
@@ -391,9 +504,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
         .build();
     window.set_titlebar(Some(&header));
 
-    let css = gtk::CssProvider::new();
-    css.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gdk::Display::default().unwrap(), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
         window,
@@ -404,6 +515,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
             dirty: false,
             suppress: false,
             panel_tab: "Terminal".to_string(),
+            view: "Explorer".into(),
         }),
         tree_box,
         tabs_bar,
@@ -418,6 +530,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
         term_entry: term_entry.clone(),
         panel_box: panel_box.clone(),
         lsp_label,
+        sidebar,
     });
 
     let a = app.clone();
@@ -480,7 +593,8 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     });
     app.window.add_controller(keys);
 
-    app.refresh_tree();
+    app.build_sidebar();
+    app.render_tool_view();
     let _ = &app.lsp_label;
     let _ = &app.state.borrow().panel_tab;
     app.window.present();
