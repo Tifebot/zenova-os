@@ -334,15 +334,6 @@ class ControlCenter(Gtk.Application):
             button.add_css_class("nav-button")
             button.set_halign(Gtk.Align.FILL)
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
-            badge_colors = {
-                "wifi": "bg-blue", "bluetooth": "bg-blue", "network": "bg-blue",
-                "battery": "bg-green", "general": "bg-slate", "appearance": "bg-indigo",
-                "displays": "bg-blue", "sound": "bg-red", "notifications": "bg-red",
-                "privacy-security": "bg-blue", "users-groups": "bg-teal",
-                "software-update": "bg-amber", "desktop-dock": "bg-indigo",
-                "wallpaper": "bg-teal", "keyboard": "bg-slate", "mouse": "bg-slate",
-                "trackpad": "bg-slate", "printers-scanners": "bg-slate",
-            }
             badge = Gtk.Box()
             badge.add_css_class("nav-badge")
 
