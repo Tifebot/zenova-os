@@ -75,7 +75,7 @@ def number(box, label, schema, key, low, high, step):
 
 
 def button(label, action):
-    control = Gtk.Button(label=label)
+    control = Gtk.Button(label=label, halign=Gtk.Align.END)
     control.connect("clicked", lambda _b: action())
     return control
 
@@ -87,7 +87,8 @@ def clear(box):
 
 def wifi(app, box):
     status = Gtk.Label(xalign=0, wrap=True)
-    networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    networks.add_css_class("zs-group")
     power = Gtk.Switch()
     run(["nmcli", "radio", "wifi"], lambda ok, out: power.set_active(out.strip() == "enabled"))
     power.connect("state-set", lambda _w, on: run(["nmcli", "radio", "wifi", "on" if on else "off"],
@@ -143,7 +144,8 @@ def wifi(app, box):
 
 def bluetooth(app, box):
     status = Gtk.Label(xalign=0, wrap=True)
-    devices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    devices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    devices.add_css_class("zs-group")
     power = Gtk.Switch()
     run(["bluetoothctl", "show"], lambda ok, out: power.set_active("Powered: yes" in out))
     power.connect("state-set", lambda _w, on: run(["bluetoothctl", "power", "on" if on else "off"]))
@@ -177,7 +179,9 @@ def bluetooth(app, box):
 
 def sound(app, box):
     for label, target in (("Output volume", "@DEFAULT_AUDIO_SINK@"), ("Input volume", "@DEFAULT_AUDIO_SOURCE@")):
-        holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        holder.add_css_class("zs-group")
+        holder.add_css_class("zs-group")
         box.append(holder)
 
         def show(ok, out, holder=holder, label=label, target=target):
@@ -254,7 +258,8 @@ def report(status):
 
 def lines(box):
     status = Gtk.Label(xalign=0, wrap=True, selectable=True)
-    listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    listing.add_css_class("zs-group")
     box.append(status)
     box.append(listing)
     return status, listing

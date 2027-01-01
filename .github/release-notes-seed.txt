@@ -1,0 +1,9 @@
+## 0.1.42 (2b63a8c)
+- Store: new sidebar with search and categories, featured card, smaller app rows
+- Settings: light theme, coloured sidebar icons, window buttons at the top of the sidebar
+
+## 0.1.41 (b57493b)
+- Music: shorter sidebar, player moved to the top, shows only your own music
+
+## 0.1.40 (0bc6338)
+- Notes: three columns for folders, note list and editor

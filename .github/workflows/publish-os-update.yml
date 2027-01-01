@@ -22,6 +22,8 @@ jobs:
       FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: |
           if [ -z "$FEED_SIGNING_KEY" ]; then
             echo "ERROR: FEED_SIGNING_KEY is required to publish signed updates." >&2
@@ -33,6 +35,7 @@ jobs:
           sh config/includes.chroot/usr/share/zenova/make-system-deb.sh \
             "$v" config/includes.chroot "dist/zenova-system_${v}_all.deb"
           (cd dist && sha256sum -- *.deb > SHA256SUMS)
+          sh scripts/release-notes.sh "$v" dist/NOTES.txt
           printf '%s\n' "$FEED_SIGNING_KEY" | gpg --batch --import
           gpg --batch --yes --armor --detach-sign dist/SHA256SUMS
           gpgv --keyring "$PWD/config/includes.chroot/usr/share/zenova/update-key.gpg" \

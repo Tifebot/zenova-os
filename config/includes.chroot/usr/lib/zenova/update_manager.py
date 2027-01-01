@@ -31,6 +31,25 @@ def _download(url: str, limit: int) -> bytes:
     return payload
 
 
+def release_notes(installed: str) -> str:
+    """Plain-language changes for every published version newer than the installed one."""
+    text = _download(OS_BASE + "NOTES.txt", 300_000).decode("utf-8", "replace")
+
+    def number(version):
+        return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+    shown, keep = [], False
+    for line in text.splitlines():
+        header = re.match(r"## (\d+\.\d+\.\d+)", line)
+        if header:
+            keep = number(header.group(1)) > number(installed)
+            if keep:
+                shown.append(f"\nVersion {header.group(1)}")
+        elif keep and line.strip():
+            shown.append(line)
+    return "\n".join(shown).strip()
+
+
 def find_os_release():
     """Newest (version, url, sha256) of the Zenova system package."""
     sums = _download(OS_BASE + "SHA256SUMS", 64_000)
@@ -129,6 +148,10 @@ class ZenovaUpdater(Gtk.Application):
         self.status.set_xalign(0); self.status.set_wrap(True)
         self.status.add_css_class("dim-label")
         root.append(self.status)
+        self.notes = Gtk.Label(xalign=0, yalign=0, wrap=True, selectable=True)
+        notes_scroll = Gtk.ScrolledWindow(min_content_height=150, child=self.notes)
+        self.notes_box = Gtk.Expander(label="What’s new", expanded=True, child=notes_scroll, visible=False)
+        root.append(self.notes_box)
         self.progress = Gtk.ProgressBar(show_text=True, visible=False)
         root.append(self.progress)
 
@@ -259,7 +282,18 @@ class ZenovaUpdater(Gtk.Application):
         self.technical_button.set_visible(False)
         self.run_worker(self._check_worker)
 
+    def show_notes(self, text):
+        self.notes.set_text(text)
+        self.notes_box.set_visible(bool(text))
+
     def _check_worker(self):
+        try:
+            installed = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "zenova-system"],
+                                       capture_output=True, text=True, timeout=20).stdout.strip() or "0.0.0"
+            GLib.idle_add(self.show_notes, release_notes(installed))
+        except Exception:
+            # Notes are extra information: never block the update check.
+            GLib.idle_add(self.show_notes, "")
         try:
             refresh = subprocess.run(
                 ["pkexec", "apt-get", "update"], text=True, capture_output=True,

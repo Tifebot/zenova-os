@@ -206,6 +206,43 @@ DESIGN_CSS = b"""
 """
 
 
+GROUP_CSS = b"""
+.zs-group { background: #1e2128; border: 1px solid #474c58; border-radius: 10px; }
+.zs-group > .panel, .zs-group > .card { background: transparent; border: none; border-bottom: 1px solid #474c58;
+  border-radius: 0; margin: 0; padding: 9px 14px; box-shadow: none; }
+.zs-group > :last-child { border-bottom: none; }
+.zs-group:empty { border: none; }
+.zenova-light .zs-group { background: #ffffff; border-color: #d8d8dc; }
+.zenova-light stack, .zenova-light stack viewport { background: #f4f3f8; }
+.zenova-light .zs-group > .panel, .zenova-light .zs-group > .card { background: transparent; color: #1d1d1f;
+  border: none; border-bottom: 1px solid #e3e3e8; border-radius: 0; }
+.zenova-light .zs-group > :last-child { border-bottom: none; }
+"""
+
+
+def group_rows(page):
+    """macOS layout: a centred column, neighbouring rows in one rounded box, small buttons."""
+    if not isinstance(page, Gtk.Box):
+        return
+    page.set_halign(Gtk.Align.CENTER)
+    page.set_size_request(540, -1)
+    child, group = page.get_first_child(), None
+    while child:
+        following = child.get_next_sibling()
+        if child.has_css_class("panel") or child.has_css_class("card"):
+            if group is None:
+                group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                group.add_css_class("zs-group")
+                page.insert_child_after(group, child.get_prev_sibling())
+            page.remove(child)
+            group.append(child)
+        else:
+            group = None
+            if isinstance(child, Gtk.Button):
+                child.set_halign(Gtk.Align.END)
+        child = following
+
+
 class ControlCenter(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="name.zenova.ControlCenter")
@@ -218,7 +255,7 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + DESIGN_CSS)
+        provider.load_from_data(CSS + DESIGN_CSS + GROUP_CSS)
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -358,6 +395,7 @@ class ControlCenter(Gtk.Application):
                 self.nav_group_labels.append((group, heading))
                 self.nav_group_buttons[group] = []
             page = self.build_settings_page(name, title)
+            group_rows(page)
             page_scroller = Gtk.ScrolledWindow()
             page_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             page_scroller.set_child(page)
