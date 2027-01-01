@@ -2,7 +2,7 @@
 """Zenova Store with compact app cards and package details."""
 import sys
 import store_core as core
-from product_ui import Product, Gtk, Gio, GLib, box, card, label, button, clear, background
+from product_ui import Product, Gtk, Gio, GLib, box, card, label, button, clear, background, choose_file
 
 
 class Store(Product):
@@ -13,6 +13,10 @@ class Store(Product):
         self.installed = {}
         self.updates = {}
         self.releases = {}
+        self.selected_updates = set()
+        self.update_checks = {}
+        self.update_action_button = None
+        self.download_action_button = None
         self.query = ""
         self.detail = None
         self.details = {}
@@ -38,6 +42,7 @@ class Store(Product):
                 self.status = error
             else:
                 self.installed, self.updates, feed_error, self.releases = value
+                self.selected_updates.intersection_update(self.updates)
                 self.status = feed_error or "Application update information is current."
             if self.window:
                 self.show_page(self.page_name)
@@ -83,19 +88,7 @@ class Store(Product):
         clear(self.results)
         query = self.query.casefold()
         if self.page_name == "Updates" and not query:
-            self.results.append(label(f"{len(self.updates)} application update(s)", "subheading"))
-            actions = box(False)
-            actions.append(button("Check again", self.refresh_packages))
-            actions.append(button("Refresh Debian package lists", self.refresh_lists))
-            self.results.append(actions)
-            for pkg, update in sorted(self.updates.items(), key=lambda pair: pair[1].get("name", pair[0]).casefold()):
-                item = next((i for i in self.catalog if i["pkg"] == pkg), None)
-                if not item:
-                    item = dict(name=pkg, pkg=pkg, category="Package",
-                                subtitle="Application update", icon="package-x-generic-symbolic")
-                self.results.append(self.app_card(item))
-                self.results.append(label(f'{update["installed"]} → {update["version"]}', "muted"))
-            self.results.append(label(self.status, "muted"))
+            self.render_updates()
             return
         items = [i for i in self.catalog if
                  (query and query in (i["name"] + " " + i["subtitle"]).casefold()) or
@@ -112,6 +105,109 @@ class Store(Product):
         self.results.append(grid)
         if not items:
             self.results.append(label("No matching applications.", "muted"))
+
+    def render_updates(self):
+        self.results.append(label(f"{len(self.updates)} available application update(s)", "subheading"))
+        actions = box(False, 8)
+        self.update_action_button = button("Update", self.install_selected_updates, True)
+        self.download_action_button = button("Download selected", self.download_selected_updates)
+        actions.append(self.update_action_button)
+        actions.append(self.download_action_button)
+        actions.append(button("Check again", self.refresh_packages))
+        self.results.append(actions)
+        self.update_checks = {}
+        if not self.updates:
+            self.results.append(label("No application updates are currently available.", "muted"))
+        for pkg, update in sorted(self.updates.items(), key=lambda pair: pair[1].get("name", pair[0]).casefold()):
+            item = next((i for i in self.catalog if i["pkg"] == pkg), None)
+            if not item:
+                item = dict(name=update.get("name", pkg), pkg=pkg, category="Package",
+                            subtitle="Application update", icon="package-x-generic-symbolic")
+            panel = card()
+            row = box(False, 10)
+            check = Gtk.CheckButton()
+            check.set_active(pkg in self.selected_updates)
+            check.connect("toggled", lambda control, key=pkg: self.toggle_update(key, control.get_active()))
+            self.update_checks[pkg] = check
+            row.append(check)
+            details = box(spacing=3)
+            details.set_hexpand(True)
+            details.append(label(update.get("name", item["name"]), "subheading"))
+            details.append(label(f'{update["installed"]}  →  {update["version"]}', "muted"))
+            row.append(details)
+            row.append(button("Details", lambda selected=item: self.open_detail(selected)))
+            panel.append(row)
+            self.results.append(panel)
+        self.results.append(label(self.status, "muted"))
+        self.update_selection_changed()
+
+    def toggle_update(self, pkg, selected):
+        if selected:
+            self.selected_updates.add(pkg)
+        else:
+            self.selected_updates.discard(pkg)
+        self.update_selection_changed()
+
+    def update_selection_changed(self):
+        count = len(self.selected_updates.intersection(self.updates))
+        if self.update_action_button:
+            self.update_action_button.set_sensitive(count > 0 and not self.busy)
+        if self.download_action_button:
+            self.download_action_button.set_sensitive(count > 0 and not self.busy)
+
+    def selected_update_items(self):
+        return [self.updates[pkg] for pkg in sorted(self.selected_updates) if pkg in self.updates]
+
+    def install_selected_updates(self):
+        chosen = self.selected_update_items()
+        if not chosen or self.busy:
+            return
+        names = ", ".join(update.get("name", update.get("pkg", "package")) for update in chosen)
+        def start():
+            self.busy = True
+            self.update_selection_changed()
+            def work():
+                completed = []
+                for update in chosen:
+                    core.install_update(update)
+                    completed.append(update.get("name", update.get("pkg", "package")))
+                return completed
+            def done(completed, error):
+                self.busy = False
+                if error:
+                    prefix = "Completed before the failure: " + ", ".join(completed or []) + ". " if completed else ""
+                    self.message(prefix + error)
+                else:
+                    self.message("Selected updates installed: " + ", ".join(completed or []) + ".")
+                self.refresh_packages()
+            background(work, done)
+        self.confirm("Update selected applications?", names + ". Administrator authorization may be required.", start)
+
+    def download_selected_updates(self):
+        chosen = self.selected_update_items()
+        if not chosen or self.busy:
+            return
+        choose_file(self.window, "Choose where to save updates", "folder",
+                    lambda directory: self.download_updates_to(directory, chosen))
+
+    def download_updates_to(self, directory, chosen):
+        if self.busy:
+            return
+        self.busy = True
+        self.update_selection_changed()
+        def work():
+            saved = []
+            for update in chosen:
+                saved.append(core.download_update(update, directory))
+            return saved
+        def done(saved, error):
+            self.busy = False
+            self.update_selection_changed()
+            if error:
+                self.message("Download failed: " + error)
+            else:
+                self.message(f"Downloaded {len(saved or [])} selected update package(s) to {directory}.")
+        background(work, done)
 
     def app_card(self, item):
         tile = Gtk.Button()
