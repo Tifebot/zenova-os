@@ -220,12 +220,55 @@ GROUP_CSS = b"""
 """
 
 
+# macOS System Settings proportions and neutral colours; follows the system light/dark setting.
+MAC_CSS = b"""
+window, .content, .navigation, .topbar, stack, stack viewport, stack scrolledwindow { font-size: 13px; }
+.content, .topbar, stack, stack viewport { background: #1e1e1e; color: #e8e8e8; border: none; box-shadow: none; }
+.navigation { background: #2a2a2a; border-right: 1px solid #111111; }
+.content { padding: 4px 20px 20px; }
+.topbar { min-height: 44px; padding: 4px 12px; }
+.topbar-title { font-size: 15px; font-weight: 700; }
+.page-subtitle { font-size: 12px; opacity: 0.65; }
+.settings-group-title { font-size: 13px; font-weight: 700; }
+.zs-group, .group-card, .settings-group { background: #2a2a2a; border: 1px solid #383838; border-radius: 10px; }
+.zs-group > .panel, .zs-group > .card { border-bottom-color: #3a3a3a; padding: 7px 12px; min-height: 26px; }
+.panel, .metric, .row-title { font-size: 13px; font-weight: 400; }
+.card-label { font-family: inherit; font-size: 11px; opacity: 0.6; }
+.content switch { min-width: 36px; min-height: 20px; padding: 1px; }
+.content switch > slider { min-width: 18px; min-height: 18px; margin: 0; }
+.content scale trough { min-height: 4px; }
+.content scale slider { min-width: 16px; min-height: 16px; margin: -7px; }
+.content button:not(.nav-button) { min-height: 20px; padding: 1px 12px; font-size: 12.5px; font-weight: 400;
+  border-radius: 6px; background-image: none; }
+.content entry, .content dropdown > button { min-height: 24px; border-radius: 6px; }
+.zenova-light .content, .zenova-light .topbar, .zenova-light stack, .zenova-light stack viewport {
+  background: #f5f5f7; color: #1d1d1f; border: none; }
+.zenova-light .navigation { background: #e9e9ec; border-right: 1px solid #d6d6da; }
+.zenova-light .zs-group, .zenova-light .group-card, .zenova-light .settings-group {
+  background: #ffffff; border: 1px solid #e0e0e4; }
+.zenova-light .content button:not(.nav-button) { background-color: #ffffff; color: #1d1d1f; border: 1px solid #d2d2d7; }
+.content .group-card { padding: 0; }
+window.zenova-light .topbar { background: #f5f5f7; border: none; }
+.content .group-card button.group-row, .content .group-card button.group-row-last { border-width: 0 0 1px 0;
+  background: transparent; box-shadow: none; }
+.content .group-row, .content .group-row-last, .content .settings-row { padding: 8px 12px; min-height: 24px;
+  border-color: #3a3a3a; margin: 0; border-radius: 0; }
+.content .group-row-last { border-bottom: none; }
+.content .settings-group > :last-child { border-bottom: none; }
+.content .row-key { font-size: 13px; font-weight: 400; }
+.content .row-val { font-family: inherit; font-size: 12.5px; opacity: 0.65; }
+.zenova-light .content .group-row, .zenova-light .content .group-row-last,
+.zenova-light .content .settings-row { border-color: #e6e6e9; background: transparent; }
+.zenova-light .content .settings-group-title, .zenova-light .content .page-subtitle { color: #1d1d1f; }
+"""
+
+
 def group_rows(page):
     """macOS layout: a centred column, neighbouring rows in one rounded box, small buttons."""
     if not isinstance(page, Gtk.Box):
         return
     page.set_halign(Gtk.Align.CENTER)
-    page.set_size_request(540, -1)
+    page.set_size_request(460, -1)
     child, group = page.get_first_child(), None
     while child:
         following = child.get_next_sibling()
@@ -255,13 +298,13 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + DESIGN_CSS + GROUP_CSS)
+        provider.load_from_data(CSS + DESIGN_CSS + GROUP_CSS + MAC_CSS)
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.window = Gtk.ApplicationWindow(application=self, title="Zenova Settings")
         self.window.add_css_class("zs-win")
-        self.window.set_default_size(1120, 760)
+        self.window.set_default_size(860, 660)
         self.window.set_size_request(680, 500)
 
         self._iface = Gio.Settings.new("org.gnome.desktop.interface")
@@ -277,7 +320,7 @@ class ControlCenter(Gtk.Application):
 
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         nav.add_css_class("navigation")
-        nav.set_size_request(250, -1)
+        nav.set_size_request(205, -1)
 
         brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
         brand.add_css_class("settings-brand")
@@ -465,13 +508,6 @@ class ControlCenter(Gtk.Application):
         self.page_title_label.set_hexpand(True)
         self.page_title_label.set_xalign(0.0)
         topbar.append(self.page_title_label)
-        host_hint = Gtk.Label(label=socket.gethostname())
-        host_hint.add_css_class("topbar-hint")
-        topbar.append(host_hint)
-        theme = Gtk.Button(label="◐  Theme")
-        theme.connect("clicked", lambda *_: self._iface.set_string(
-            "color-scheme", "prefer-light" if self._iface.get_string("color-scheme") != "prefer-light" else "prefer-dark"))
-        topbar.append(theme)
         main.append(topbar)
         main.append(self.stack)
 
@@ -482,7 +518,7 @@ class ControlCenter(Gtk.Application):
         try:
             shell.set_position(int(saved.read_text()))
         except (OSError, ValueError):
-            shell.set_position(225)
+            shell.set_position(215)
         shell.connect("notify::position", lambda paned, _p: saved.write_text(str(paned.get_position())))
         self.window.set_child(shell)
         self.navigation_history = ["general"]
@@ -632,14 +668,6 @@ class ControlCenter(Gtk.Application):
     def page(self, title: str, subtitle: str = ""):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         box.add_css_class("content")
-        if title in getattr(self, "page_groups", {}):
-            kicker = Gtk.Label(label=self.page_groups[title], xalign=0)
-            kicker.add_css_class("settings-kicker")
-            box.append(kicker)
-        heading = Gtk.Label(label=title)
-        heading.add_css_class("page-title")
-        heading.set_xalign(0)
-        box.append(heading)
         if subtitle:
             sub = Gtk.Label(label=subtitle)
             sub.add_css_class("page-subtitle")
@@ -739,6 +767,17 @@ class ControlCenter(Gtk.Application):
         hs.add_css_class("page-subtitle")
         hero_text.append(title_row)
         hero_text.append(hs)
+        # Centred icon, name and description, as on the Mac's General page.
+        hero.set_orientation(Gtk.Orientation.VERTICAL)
+        icon_box.set_halign(Gtk.Align.CENTER)
+        hero_text.set_halign(Gtk.Align.CENTER)
+        hero_text.set_vexpand(False)
+        child = hero_text.get_first_child()
+        while child:
+            child.set_halign(Gtk.Align.CENTER)
+            if isinstance(child, Gtk.Label):
+                child.set_justify(Gtk.Justification.CENTER)
+            child = child.get_next_sibling()
         hero.append(icon_box)
         hero.append(hero_text)
         box.append(hero)
