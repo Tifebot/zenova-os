@@ -31,6 +31,22 @@ window.product { background: #14171d; color: #e2e4ed; }
 .product .muted { color: #bfc5d4; font-size: 12px; }
 .product .kicker { color: #b3c5ff; font: 11px monospace; }
 .product .primary { background: #3b6fe8; color: white; border-radius: 99px; padding: 8px 18px; }
+.product .back-button {
+  background: transparent;
+  color: #0a84ff;
+  border: none;
+  box-shadow: none;
+  border-radius: 7px;
+  padding: 3px 5px;
+  min-height: 0;
+  min-width: 0;
+}
+.product .back-button:hover {
+  background: alpha(#0a84ff, 0.09);
+  color: #0071e3;
+}
+.product.light .back-button { color: #007aff; }
+.product.light .back-button:hover { background: alpha(#007aff, 0.09); }
 .product .body { padding: 24px; }
 .product .line { border-bottom: 1px solid #474c58; padding: 8px 0; }
 .product.light, .product.light .body { background: #faf8ff; color: #191b23; }
