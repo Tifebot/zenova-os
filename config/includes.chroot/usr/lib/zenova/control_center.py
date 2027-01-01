@@ -179,6 +179,33 @@ import settings_pages
 from update_manager import ZenovaUpdater
 
 
+# Light look from design/systemsettings.png
+DESIGN_CSS = b"""
+.navigation .nav-button { min-height: 24px; padding: 4px 8px; margin: 0; border-radius: 6px; font-size: 13px; }
+.nav-badge { min-width: 22px; min-height: 22px; border-radius: 6px; }
+.nav-badge image { color: #ffffff; }
+.c-blue { background: #0064d2; } .c-grey { background: #636366; } .c-indigo { background: #3634a3; }
+.c-red { background: #c82a2a; } .c-orange { background: #b25000; } .c-teal { background: #0071a4; }
+.zenova-light, .zenova-light .content { background: #f4f3f8; color: #1d1d1f; }
+.zenova-light .navigation { background: #ededf0; border-right: 1px solid #d8d8dc; }
+.zenova-light .nav-button, .zenova-light .account-card { color: #1d1d1f; font-weight: 500; }
+.zenova-light .nav-button:hover, .zenova-light .account-card:hover { background: #e2e2e7; }
+.zenova-light .nav-button:checked, .zenova-light .account-card:checked { background: #005cb8; color: #ffffff; }
+.zenova-light .panel, .zenova-light .hero-card, .zenova-light .group-card, .zenova-light .settings-group {
+  background: #ffffff; color: #1d1d1f; border: 1px solid #d8d8dc; border-radius: 10px; }
+.zenova-light .page-subtitle, .zenova-light .muted, .zenova-light .nav-section, .zenova-light .account-subtitle,
+.zenova-light .nav-status { color: #6e6e73; }
+.zenova-light .nav-button:checked .nav-status { color: #ffffff; }
+.zenova-light entry { background: #e5e5ea; color: #1d1d1f; border: 1px solid #d8d8dc; }
+.nav-badge image { min-width: 22px; }
+.hero-icon { background: #d9e4ff; border-radius: 10px; min-width: 56px; min-height: 56px; }
+.zenova-light .hero-title, .zenova-light .row-title, .zenova-light .metric { color: #1d1d1f; }
+.zenova-light .mono-value, .zenova-light .info-value, .zenova-light .value { color: #6e6e73; }
+.zenova-light .version-pill { background: #d9e4ff; color: #001a43; border-radius: 99px; padding: 1px 8px; }
+.zenova-light .row-val, .zenova-light .card-label, .zenova-light .settings-kicker, .zenova-light .nav-version { color: #6e6e73; }
+"""
+
+
 class ControlCenter(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="name.zenova.ControlCenter")
@@ -191,7 +218,7 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + b" .navigation .nav-button { min-height: 24px; padding: 3px 8px; margin: 0; } ")
+        provider.load_from_data(CSS + DESIGN_CSS)
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -202,7 +229,7 @@ class ControlCenter(Gtk.Application):
 
         self._iface = Gio.Settings.new("org.gnome.desktop.interface")
         def sync_theme(*_):
-            light = self._iface.get_string("color-scheme") == "prefer-light"
+            light = self._iface.get_string("color-scheme") != "prefer-dark"
             Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", not light)
             if light:
                 self.window.add_css_class("zenova-light")
@@ -225,7 +252,12 @@ class ControlCenter(Gtk.Application):
             logo.set_size_request(32, 32)
             brand.append(logo)
         brand.append(Gtk.Label(label="Settings"))
-        nav.append(brand)
+        # The title bar is merged into the window: its buttons sit at the top of the sidebar.
+        hidden_bar = Gtk.Box(visible=False)
+        self.window.set_titlebar(hidden_bar)
+        controls = Gtk.WindowControls(side=Gtk.PackType.START, halign=Gtk.Align.START)
+        controls.set_decoration_layout("close,minimize,maximize:")
+        nav.append(Gtk.WindowHandle(child=controls))
 
         # Search is deliberately the first sidebar item, followed by the account card.
         self.nav_search = Gtk.SearchEntry()
@@ -337,6 +369,12 @@ class ControlCenter(Gtk.Application):
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
             badge = Gtk.Box()
             badge.add_css_class("nav-badge")
+            badge.set_hexpand(False)
+            badge.set_halign(Gtk.Align.CENTER)
+            badge.add_css_class({"general": "c-grey", "appearance": "c-indigo", "sound": "c-red", "notifications": "c-red",
+                                 "focus": "c-indigo", "software-update": "c-orange", "keyboard": "c-grey",
+                                 "mouse": "c-grey", "trackpad": "c-grey", "users-groups": "c-teal",
+                                 "about": "c-grey", "printers-scanners": "c-grey"}.get(name, "c-blue"))
 
             badge.set_valign(Gtk.Align.CENTER)
             icon = Gtk.Image.new_from_icon_name(icon_name)
@@ -642,6 +680,7 @@ class ControlCenter(Gtk.Application):
         hero.add_css_class("hero-card")
         icon_box = Gtk.Box()
         icon_box.add_css_class("hero-icon")
+        icon_box.set_hexpand(False)
         icon_box.set_valign(Gtk.Align.CENTER)
         icon = Gtk.Image.new_from_icon_name("computer-symbolic")
         icon.set_pixel_size(26)

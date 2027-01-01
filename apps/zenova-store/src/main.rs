@@ -47,7 +47,6 @@ struct App {
     query: RefCell<String>,
     updates_count: RefCell<usize>,
     updates_list: RefCell<Vec<String>>,
-    selected: RefCell<Option<StoreApp>>,
 }
 
 fn os_version() -> String {
@@ -112,27 +111,39 @@ impl App {
 
     fn build_sidebar(self: &Rc<Self>) {
         while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
-        self.sidebar.append(&ui::identity("Zenova Store", "store-logo"));
+        let search = gtk::SearchEntry::builder().placeholder_text("Search").build();
+        search.set_text(&self.query.borrow());
+        let app = self.clone();
+        search.connect_search_changed(move |e| {
+            *app.query.borrow_mut() = e.text().to_string();
+            app.render();
+        });
+        self.sidebar.append(&search);
         let view = self.view.borrow().clone();
         for (label, icon) in [
-            ("Discover", "compass-symbolic"), ("Apps", "view-grid-symbolic"),
-            ("Games", "applications-games-symbolic"), ("Search", "system-search-symbolic"),
-            ("Updates", "software-update-available-symbolic"), ("Account", "avatar-default-symbolic"),
+            ("Discover", "starred-symbolic"), ("Create", "applications-graphics-symbolic"),
+            ("Work", "x-office-document-symbolic"), ("Develop", "utilities-terminal-symbolic"),
+            ("Play", "applications-games-symbolic"), ("Updates", "software-update-available-symbolic"),
         ] {
-            let btn = ui::nav_button(label, icon, view == label || (view == "App Detail" && label == "Apps"));
+            let count = *self.updates_count.borrow();
+            let text = if label == "Updates" && count > 0 { format!("Updates  ({count})") } else { label.to_string() };
+            let btn = ui::nav_button(&text, icon, view == label);
             let app = self.clone();
             btn.connect_clicked(move |_| {
                 *app.view.borrow_mut() = label.into();
-                app.query.borrow_mut().clear();
-                app.build_sidebar(); app.render();
+                app.build_sidebar();
+                app.render();
             });
             self.sidebar.append(&btn);
         }
+        self.sidebar.append(&gtk::Box::builder().vexpand(true).build());
+        self.sidebar.append(&gtk::Label::builder().label(current_user()).xalign(0.0).css_classes(["zs-card-title"]).build());
+        self.sidebar.append(&gtk::Label::builder().label("APT packages").xalign(0.0).css_classes(["zs-muted"]).build());
     }
 
     fn app_card(self: &Rc<Self>, item: &StoreApp) -> gtk::Box {
         let card = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(12).css_classes(["zs-app-card"]).build();
-        let icon_box = gtk::Box::builder().css_classes(["zs-icon-box", item.color]).width_request(46).height_request(46).build();
+        let icon_box = gtk::Box::builder().hexpand(false).valign(gtk::Align::Center).css_classes(["zs-icon-box", item.color]).width_request(46).height_request(46).build();
         icon_box.append(&gtk::Image::builder().icon_name(item.icon).pixel_size(22).halign(gtk::Align::Center).valign(gtk::Align::Center).hexpand(true).vexpand(true).build());
         let meta = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).hexpand(true).build();
         meta.append(&gtk::Label::builder().label(item.name).xalign(0.0).css_classes(["zs-card-title"]).build());
@@ -155,19 +166,10 @@ impl App {
                 a.install_pkg(pkg.clone(), name.clone());
             }
         });
-        let detail = item.clone();
-        let app = self.clone();
-        let details = gtk::Button::builder().icon_name("go-next-symbolic").has_frame(false).tooltip_text("App details").build();
-        details.connect_clicked(move |_| {
-            *app.selected.borrow_mut() = Some(detail.clone());
-            *app.view.borrow_mut() = "App Detail".into();
-            app.build_sidebar(); app.render();
-        });
         card.add_css_class("zu-card");
         card.append(&icon_box);
         card.append(&meta);
         card.append(&btn);
-        card.append(&details);
         card
     }
 
@@ -179,35 +181,6 @@ impl App {
         let query = self.query.borrow().to_lowercase();
         self.title_label.set_text(&view);
 
-        if view == "Account" {
-            self.content.append(&ui::heading("Account"));
-            let card = gtk::Box::new(gtk::Orientation::Horizontal, 14);
-            card.add_css_class("zu-card");
-            card.append(&ui::picture("avatar", 56));
-            card.append(&gtk::Label::new(Some(&current_user())));
-            self.content.append(&card);
-            return;
-        }
-        if view == "App Detail" {
-            if let Some(item) = self.selected.borrow().clone() {
-                self.content.append(&ui::heading("App Detail"));
-                self.content.append(&self.app_card(&item));
-                let text = gtk::Label::builder().label(format!("{}\nPackage: {}", item.subtitle, item.pkg)).xalign(0.0).wrap(true).build();
-                text.add_css_class("zu-card");
-                self.content.append(&text);
-            }
-            return;
-        }
-        if view == "Search" {
-            let search = gtk::SearchEntry::builder().placeholder_text("Search apps and games").build();
-            search.set_text(&query);
-            let app = self.clone();
-            search.connect_activate(move |e| {
-                *app.query.borrow_mut() = e.text().to_string();
-                app.render();
-            });
-            self.content.append(&search);
-        }
         if view == "Updates" {
             let list = self.updates_list.borrow().clone();
             let top = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(10).build();
@@ -232,31 +205,24 @@ impl App {
         }
 
         if view == "Discover" && query.is_empty() {
-            let hero = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-            hero.add_css_class("zu-hero");
-            let copy = gtk::Box::new(gtk::Orientation::Vertical, 12);
-            copy.set_hexpand(true);
-            copy.set_valign(gtk::Align::Center);
-            copy.append(&gtk::Label::builder().label("EDITOR’S CHOICE  ·  ZENOVA OS").xalign(0.0).css_classes(["zu-kicker"]).build());
-            copy.append(&gtk::Label::builder().label("Zenova Code").xalign(0.0).css_classes(["zu-display"]).build());
-            copy.append(&gtk::Label::builder().label("A native workspace for editing, exploring and running your projects.").xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
-            let open = gtk::Button::builder().label("Open").halign(gtk::Align::Start).css_classes(["zu-primary"]).build();
+            let hero = gtk::Box::new(gtk::Orientation::Vertical, 6);
+            hero.add_css_class("zs-hero");
+            hero.append(&gtk::Label::builder().label("EDITOR’S CHOICE").xalign(0.0).css_classes(["zs-kicker"]).build());
+            hero.append(&gtk::Label::builder().label("Zenova Code").xalign(0.0).css_classes(["zs-hero-title"]).build());
+            hero.append(&gtk::Label::builder().label("Edit, explore and run your projects.").xalign(0.0).wrap(true).build());
+            let open = gtk::Button::builder().label("Open").halign(gtk::Align::Start).css_classes(["zu-primary"]).margin_top(6).build();
             open.connect_clicked(|_| { let _ = Command::new("zenova-code").spawn(); });
-            copy.append(&open);
-            hero.append(&copy);
-            let art = ui::picture("studio", 260);
-            art.set_size_request(320, 180);
-            hero.append(&art);
+            hero.append(&open);
             self.content.append(&hero);
         }
 
         let items: Vec<&StoreApp> = CATALOG
             .iter()
-            .filter(|i| match view.as_str() { "Discover" | "Apps" | "Search" => true, "Games" => i.category == "Play", _ => false })
+            .filter(|i| !query.is_empty() || view == "Discover" || i.category == view)
             .filter(|i| query.is_empty() || i.name.to_lowercase().contains(&query) || i.subtitle.to_lowercase().contains(&query))
             .collect();
         let sec = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).margin_top(6).build();
-        sec.append(&gtk::Label::builder().label(if view == "Discover" { "Essential OS Apps" } else { &view }).xalign(0.0).hexpand(true).css_classes(["zs-section"]).build());
+        sec.append(&gtk::Label::builder().label(if view == "Discover" { "Essential Apps" } else { &view }).xalign(0.0).hexpand(true).css_classes(["zs-section"]).build());
         sec.append(&gtk::Label::builder().label(format!("{} apps", items.len())).css_classes(["zs-muted"]).build());
         self.content.append(&sec);
 
@@ -270,18 +236,27 @@ impl App {
 
 const CSS: &str = r#"
 
-.zs-sidebar { background: #101319; }
-.zs-content { padding: 24px; }
-.zs-app-card { padding: 14px; }
-.zs-icon-box, .zs-icon-box.zs-blue, .zs-icon-box.zs-indigo, .zs-icon-box.zs-green, .zs-icon-box.zs-amber, .zs-icon-box.zs-slate, .zs-icon-box.zs-rose { background: #293b59; color: #b3c5ff; border-radius: 12px; }
-.zs-card-title { font-size: 15px; font-weight: 600; }
-.zs-muted { color: #c1c6d4; font-size: 12px; }
-.zs-get-btn, .zs-open-btn, .zs-primary-btn { background: #292d35; color: #b3c5ff; border-radius: 99px; padding: 5px 14px; }
+.zs-content { padding: 20px 24px; }
+.zs-topbar { padding: 12px 24px; border-bottom: 1px solid #d8d8dc; }
+.zs-title { font-size: 19px; font-weight: 700; }
+.zs-hero { background: #1d1d1f; color: #ffffff; border-radius: 14px; padding: 20px 24px; }
+.zs-kicker { color: #4da3ff; font-size: 11px; }
+.zs-hero-title { font-size: 21px; font-weight: 700; }
+.zs-section { font-size: 14px; font-weight: 700; }
+.zs-app-card { padding: 10px 12px; }
+.zs-icon-box { color: #ffffff; border-radius: 10px; background: #0064d2; }
+.zs-icon-box.zs-amber { background: #b25000; } .zs-icon-box.zs-green { background: #248a3d; }
+.zs-icon-box.zs-indigo { background: #3634a3; } .zs-icon-box.zs-rose { background: #c82a2a; }
+.zs-icon-box.zs-slate { background: #1d1d1f; }
+.zs-card-title { font-size: 13px; font-weight: 600; }
+.zs-muted { color: #6e6e73; font-size: 12px; }
+.zs-pill { background: #e5e5ea; border-radius: 99px; padding: 2px 8px; font-size: 11px; }
+.zs-get-btn, .zs-open-btn, .zs-primary-btn { background: #ffffff; color: #0064d2; border: 1px solid #d8d8dc; border-radius: 99px; padding: 2px 12px; }
 
 "#;
 
 fn build(application: &gtk::Application) {
-    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).css_classes(["zs-sidebar"]).width_request(240).build();
+    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).css_classes(["zs-sidebar"]).width_request(180).build();
     let title_label = gtk::Label::builder().label("Discover").css_classes(["zs-title"]).build();
     let topbar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(10).css_classes(["zs-topbar"]).build();
     topbar.append(&title_label);
@@ -294,7 +269,6 @@ fn build(application: &gtk::Application) {
     main.append(&gtk::ScrolledWindow::builder().child(&content).vexpand(true).build());
 
     let split = gtk::Paned::builder().start_child(&sidebar).end_child(&main).position(240).shrink_start_child(false).build();
-    let header = ui::header("STORE");
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Store")
@@ -303,9 +277,14 @@ fn build(application: &gtk::Application) {
         .css_classes(["zs-win"])
         .child(&split)
         .build();
-    window.set_titlebar(Some(&header));
-
-    sidebar.add_css_class("zu-sidebar");
+    let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    side.add_css_class("zu-sidebar");
+    side.append(&ui::merged_titlebar(&window));
+    sidebar.set_vexpand(true);
+    split.set_start_child(None::<&gtk::Widget>);
+    side.append(&sidebar);
+    split.set_start_child(Some(&side));
+    split.set_position(210);
     ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
@@ -317,7 +296,6 @@ fn build(application: &gtk::Application) {
         query: RefCell::new(String::new()),
         updates_count: RefCell::new(0),
         updates_list: RefCell::new(Vec::new()),
-        selected: RefCell::new(None),
     });
     app.build_sidebar();
     app.render();
