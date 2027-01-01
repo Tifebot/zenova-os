@@ -264,7 +264,16 @@ class Store(Product):
 
     def render_detail(self):
         item = self.detail
-        self.body.append(button("‹ Back to " + self.page_name, self.back))
+        back = Gtk.Button()
+        back_content = box(False, 5)
+        back_content.append(Gtk.Image.new_from_icon_name("go-previous-symbolic"))
+        back_content.append(label(self.page_name))
+        back.set_child(back_content)
+        back.set_halign(Gtk.Align.START)
+        back.add_css_class("flat")
+        back.add_css_class("back-button")
+        back.connect("clicked", lambda *_: self.back())
+        self.body.append(back)
         self.heading(item["name"], item["subtitle"])
         panel = card()
         pkg = item["pkg"]
