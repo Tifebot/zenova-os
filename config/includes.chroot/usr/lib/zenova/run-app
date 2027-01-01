@@ -1,0 +1,35 @@
+#!/bin/sh
+# Select a separately updated app when installed, with the OS copy as a fallback.
+set -eu
+unset ZENOVA_APP_DATA ZENOVA_APP_ASSETS ZENOVA_STORE_LIBDIR
+name=$1
+shift
+case "$name" in
+  zenova-files|zenova-notes|zenova-photos|zenova-music|zenova-store|zenova-code|zenova-connect|zenova-browser|zenova-calendar|zenova-backup) ;;
+  *) echo "Unknown Zenova app" >&2; exit 2 ;;
+esac
+app=${name#zenova-}
+base="/opt/zenova/apps/$app"
+lib=/usr/lib/zenova
+if [ -d "$base/lib" ]; then
+  lib="$base/lib"
+  export ZENOVA_APP_DATA="$base/share"
+  export ZENOVA_APP_ASSETS="$base/share/ui"
+fi
+export PYTHONPATH="$lib:/usr/lib/zenova${PYTHONPATH:+:$PYTHONPATH}"
+export ZENOVA_STORE_LIBDIR="$lib"
+if [ "${1:-}" = "--zenova-task" ]; then
+  shift
+  case "$app:${1:-}" in
+    backup:backup_tick.py|calendar:calendar_tick.py|calendar:calendar_feeds.py) ;;
+    *) echo "Unknown Zenova task" >&2; exit 2 ;;
+  esac
+  exec /usr/bin/python3 "$lib/$1"
+fi
+case "$app" in
+  backup|calendar) exec /usr/bin/python3 "$lib/${app}_app.py" "$@" ;;
+esac
+if [ -x "$base/bin/$name" ]; then
+  exec "$base/bin/$name" "$@"
+fi
+exec "/usr/lib/zenova/builtin/$name" "$@"

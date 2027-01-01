@@ -2,9 +2,13 @@
 """Zenova Backup desktop application."""
 from pathlib import Path
 import shutil
+import subprocess
+import tempfile
+import rescue_media
 import sys
+import threading
 import backup_core as core
-from product_ui import (Product, Gtk, box, card, label, button, choice, entry, form,
+from product_ui import (Product, Gtk, GLib, box, card, label, button, choice, entry, form,
                         choose_file, background, enable_timer, clear)
 
 
@@ -19,12 +23,21 @@ class Backup(Product):
         self.summary = None
         self.summary_error = ""
         self.summary_repo = None
+        self.cancel_event = None
+        self.cancel_label = "Cancel backup"
 
     def do_activate(self):
         super().do_activate()
         if not getattr(self, "_started", False):
             self._started = True
+            self.window.connect("close-request", self.close_requested)
             self.refresh_summary()
+
+    def close_requested(self, *_):
+        if self.busy:
+            self.message("Wait for the current operation to finish before closing Backup.")
+            return True
+        return False
 
     def refresh_summary(self):
         repo = self.repo()
@@ -38,6 +51,16 @@ class Backup(Product):
             if self.page_name == "Overview" and not self.busy:
                 self.reload()
         background(lambda: core.snapshots(repo), done)
+
+    def show_page(self, name):
+        previous = self.page_name
+        super().show_page(name)
+        if name == "Snapshots" and previous != name and self.repo() and self.snapshot_list is None:
+            def load():
+                if self.page_name == "Snapshots" and self.snapshot_list is None and not self.busy:
+                    self.load_snapshots()
+                return GLib.SOURCE_REMOVE
+            GLib.idle_add(load)
 
     def sidebar_extra(self):
         repo = self.repo()
@@ -77,6 +100,11 @@ class Backup(Product):
     def render(self, name):
         if self.busy:
             self.body.append(label("An operation is running…", "muted"))
+            if self.cancel_event:
+                self.progress = Gtk.ProgressBar(show_text=True)
+                self.progress.set_text("Preparing backup…")
+                self.body.append(self.progress)
+                self.body.append(button(self.cancel_label, self.cancel_backup))
         {"Overview": self.overview, "Snapshots": self.snapshots,
          "System Recovery": self.recovery, "Destinations": self.destinations}[name]()
 
@@ -130,7 +158,7 @@ class Backup(Product):
         else:
             recent.append(label("No snapshots loaded.", "muted"))
         if repo:
-            recent.append(button("Browse snapshots", lambda: (self.show_page("Snapshots"), self.load_snapshots())))
+            recent.append(button("Browse snapshots", lambda: self.show_page("Snapshots")))
         self.body.append(recent)
         history = card()
         history.append(label("Recent activity", "subheading"))
@@ -167,7 +195,35 @@ class Backup(Product):
         elif not repo["sources"]:
             self.configure()
         else:
-            self.run_job(lambda: core.backup(repo))
+            if self.busy:
+                return
+            self.cancel_label = "Cancel backup"
+            self.cancel_event = threading.Event()
+            cancel = self.cancel_event
+            def progress(event):
+                def update():
+                    if self.busy and self.cancel_event is cancel:
+                        fraction = max(0, min(1, event.get("percent_done", 0)))
+                        self.progress.set_fraction(fraction)
+                        self.progress.set_text(f"Backing up · {fraction:.0%}")
+                    return GLib.SOURCE_REMOVE
+                GLib.idle_add(update)
+            def work():
+                try:
+                    return core.backup(repo, progress, cancel)
+                finally:
+                    GLib.idle_add(self.clear_cancel, cancel)
+            self.run_job(work)
+
+    def clear_cancel(self, cancel):
+        if self.cancel_event is cancel:
+            self.cancel_event = None
+        return GLib.SOURCE_REMOVE
+
+    def cancel_backup(self):
+        if self.cancel_event:
+            self.cancel_event.set()
+            self.progress.set_text("Cancelling safely…")
 
     def destinations(self):
         cfg = core.config()
@@ -200,25 +256,50 @@ class Backup(Product):
         location = entry("", "Absolute path or sftp:user@host:/path")
         existing = Gtk.CheckButton(label="Connect an existing repository")
         password = Gtk.PasswordEntry(show_peek_icon=True)
-        fields = [("Repository path", location), ("", existing), ("Existing repository password", password)]
+        password.set_sensitive(False)
+        existing.connect("toggled", lambda w: password.set_sensitive(w.get_active()))
+        path_row = box(False)
+        path_row.append(location)
+        path_row.append(button("Browse", lambda: choose_file(
+            dialog, "Select destination folder", "folder",
+            lambda p: location.set_text(p if existing.get_active() else str(Path(p) / "Zenova-Repository")))))
+        fields = [("Repository path", path_row), ("", existing), ("Existing repository password", password)]
         def submit():
             path = location.get_text().strip()
             key = password.get_text() if existing.get_active() else None
             if not path or (existing.get_active() and not key):
                 raise ValueError("Enter a path and, for an existing repository, its password.")
             self.run_job(lambda: core.add_repository(path, key), lambda _: self.configure())
-        form(self.window, "Add backup destination", fields, submit)
+        dialog = form(self.window, "Add backup destination", fields, submit)
 
     def configure(self):
         repo = self.repo()
         if not repo:
             return
-        sources = entry(" | ".join(repo["sources"]), "Separate absolute paths with |")
-        excludes = entry(" | ".join(repo["excludes"]), "Separate exclusion patterns with |")
+        paths = list(repo["sources"])
+        source_list = box(spacing=6)
+        def redraw():
+            clear(source_list)
+            for path in paths:
+                row = box(False, 8)
+                name = label(path, "muted")
+                name.set_hexpand(True)
+                row.append(name)
+                row.append(button("Remove", lambda p=path: remove(p)))
+                source_list.append(row)
+            source_list.append(button("Add folder", lambda: choose_file(
+                dialog, "Select source folder", "folder", add)))
+        def add(path):
+            if path not in paths:
+                paths.append(path)
+                redraw()
+        def remove(path):
+            paths.remove(path)
+            redraw()
+        excludes = entry(" | ".join(repo["excludes"]), "Separate patterns with |")
         schedule = choice(["off", "hourly", "daily", "weekly"], repo["schedule"])
         keep = entry(repo["keep"])
         def submit():
-            paths = [str(Path(p.strip()).expanduser().absolute()) for p in sources.get_text().split("|") if p.strip()]
             if any(not Path(p).is_dir() for p in paths):
                 raise ValueError("Every source must be an existing folder.")
             try:
@@ -238,16 +319,9 @@ class Backup(Product):
             if target["schedule"] != "off":
                 self.run_job(lambda: enable_timer("zenova-backup-tick.timer"), lambda _: self.message("Backup schedule enabled."))
         dialog = form(self.window, "Backup configuration",
-                      [("Source folders", sources), ("Exclude patterns", excludes), ("Schedule", schedule),
+                      [("Source folders", source_list), ("Exclude patterns", excludes), ("Schedule", schedule),
                        ("Snapshots to keep when pruning", keep)], submit)
-        dialog.add_button("Add folder", Gtk.ResponseType.APPLY)
-        # Keep the configuration form open while selecting a folder.
-        def add_folder(d, response):
-            if response == Gtk.ResponseType.APPLY:
-                choose_file(d, "Select source folder", "folder",
-                            lambda p: sources.set_text((sources.get_text() + " | " if sources.get_text() else "") + p))
-        # The shared form handles only Save and Cancel, so use a separate picker instead below.
-        dialog.connect("response", add_folder)
+        redraw()
 
     def snapshots(self):
         self.heading("Snapshots", "Browse and restore saved versions",
@@ -358,9 +432,87 @@ class Backup(Product):
                 lambda: self.run_job(lambda: core.operation(repo, "Verification", ["check", "--read-data"])))))
         else:
             panel.append(label("Add or connect a destination first.", "muted"))
+        if repo and self.summary_repo == repo["id"] and self.summary:
+            latest = self.summary[-1]
+            panel.append(button("Test latest snapshot restore plan", lambda: self.run_job(
+                lambda: core.dry_restore(repo, latest["id"]),
+                lambda _: self.message("Restore plan completed without writing files. Verify the repository to check stored data."))))
         panel.append(label("To recover on another Zenova installation, connect the existing repository in Destinations using its password, then browse and restore a snapshot. This tool restores files; it does not create bootable system images.", "muted"))
         panel.append(button("Open snapshots", lambda: self.show_page("Snapshots")))
         self.body.append(panel)
+        self.rescue_panel()
+
+    def rescue_panel(self):
+        panel = card()
+        panel.append(label("Bootable rescue media", "subheading"))
+        panel.append(label("Download the signed Zenova live image or write a verified copy to an unmounted removable drive. Writing erases the entire drive.", "muted"))
+        row = box(False)
+        row.append(button("Download verified ISO", self.download_rescue))
+        row.append(button("Write rescue USB", lambda: choose_file(
+            self.window, "Select Zenova ISO", "open", self.prepare_rescue), True))
+        panel.append(row)
+        panel.append(label("Full system rollback requires an offline system image. File snapshots cannot restore a bootable operating system.", "muted"))
+        self.body.append(panel)
+
+    def download_rescue(self):
+        def selected(path):
+            if self.busy:
+                return
+            self.cancel_label = "Cancel download"
+            cancel = self.cancel_event = threading.Event()
+            def progress(size, total):
+                def update():
+                    if self.busy and self.cancel_event is cancel:
+                        self.progress.set_fraction(min(1, size / total) if total else 0)
+                        self.progress.set_text(f"Downloading ISO · {size / 2**20:.0f} MiB")
+                    return GLib.SOURCE_REMOVE
+                GLib.idle_add(update)
+            def work():
+                try:
+                    _data, _sig, digest = rescue_media.manifest()
+                    rescue_media.download_image(path, digest, progress, cancel)
+                    return path
+                finally:
+                    GLib.idle_add(self.clear_cancel, cancel)
+            self.run_job(work, lambda p: self.message("Verified ISO saved to " + p))
+        choose_file(self.window, "Save Zenova rescue ISO", "save", selected, rescue_media.ISO_NAME)
+
+    def prepare_rescue(self, path):
+        def work():
+            data, sig, expected = rescue_media.manifest()
+            with open(path, "rb") as image:
+                digest, size = rescue_media.hash_stream(image)
+            if not size or digest != expected:
+                raise ValueError("This ISO does not match the signed Zenova release.")
+            return data, sig, [d for d in rescue_media.disks() if d["size"] >= size]
+        def ready(result):
+            data, sig, drives = result
+            if not drives:
+                self.message("No sufficiently large, unmounted removable drives with a verifiable identity were found.")
+                return
+            names = [f'{d["path"]} · {d["model"]} · {d["size"] / 2**30:.1f} GiB' for d in drives]
+            drive = choice(names)
+            phrase = entry("", "Type ERASE followed by the device path")
+            def submit():
+                selected = drives[drive.get_active()]
+                expected = "ERASE " + selected["path"]
+                if phrase.get_text() != expected:
+                    raise ValueError("Type exactly " + expected + " to continue.")
+                def write():
+                    with tempfile.TemporaryDirectory(prefix="zenova-rescue-") as folder:
+                        sums, signature = Path(folder) / "sums", Path(folder) / "signature"
+                        sums.write_bytes(data)
+                        signature.write_bytes(sig)
+                        result = subprocess.run(["pkexec", "/usr/bin/python3",
+                            "/usr/lib/zenova/rescue_writer.py", path, str(sums), str(signature),
+                            selected["path"], selected["token"], expected],
+                            text=True, capture_output=True, check=False)
+                        if result.returncode:
+                            raise RuntimeError(result.stderr.strip() or "Authorization or writing failed.")
+                self.confirm("Erase the entire drive?", selected["path"] + " will be overwritten. Keep the drive connected until writing finishes.",
+                             lambda: self.run_job(write, lambda _: self.message("Rescue USB written successfully.")))
+            form(self.window, "Choose rescue drive", [("Removable drive", drive), ("Erase confirmation", phrase)], submit)
+        self.run_job(work, ready)
 
     def export_key(self, repo):
         def save(path):

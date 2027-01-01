@@ -12,3 +12,5 @@ apps/*/target/
 __pycache__/
 *.py[cod]
 /.env
+/config/includes.chroot/usr/share/zenova/app-versions.json
+/config/includes.chroot/usr/share/zenova/app-notes.json

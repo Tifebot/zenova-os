@@ -8,6 +8,7 @@ name: Zenova staged acceptance pipeline
       - ".zenova-ci.env"
       - ".github/workflows/**"
       - "config/**"
+      - "apps/**"
       - "installer/**"
       - "scripts/**"
       - "tests/**"
@@ -171,6 +172,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+          fetch-depth: 0
       - name: Reclaim runner space for the live-build chroot
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
@@ -263,7 +265,7 @@ jobs:
           RUNNER_OWNER="$(id -u):$(id -g)"
           sudo chown "$RUNNER_OWNER" artifacts/iso/zenova-production.iso
           sudo chown "$RUNNER_OWNER" artifacts/iso/*.log
-          sha256sum artifacts/iso/zenova-production.iso |
+          (cd artifacts/iso && sha256sum zenova-production.iso) |
             tee artifacts/iso/SHA256SUMS
           {
             echo "# Zenova production ISO"
@@ -271,10 +273,7 @@ jobs:
             echo "- Source branch: ${GITHUB_REF_NAME}"
             echo "- Source commit: ${GITHUB_SHA}"
             echo "- ISO: zenova-production.iso"
-            ISO_SHA256="$(
-              sha256sum artifacts/iso/zenova-production.iso |
-                cut -d' ' -f1
-            )"
+            ISO_SHA256="$(cut -d' ' -f1 artifacts/iso/SHA256SUMS)"
             echo "- SHA-256: ${ISO_SHA256}"
             echo "- QEMU acceptance: not run by this workflow."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -289,6 +288,7 @@ jobs:
       - name: Publish ISO to the Zenova OS prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -301,9 +301,17 @@ jobs:
               --prerelease \
               --target "$GITHUB_SHA"
           fi
+          # The update feed owns SHA256SUMS and its detached signature.
+          test -n "$FEED_SIGNING_KEY"
+          cp artifacts/iso/SHA256SUMS artifacts/iso/zenova-iso-SHA256SUMS
+          printf '%s\n' "$FEED_SIGNING_KEY" | gpg --batch --import
+          gpg --batch --yes --armor --detach-sign artifacts/iso/zenova-iso-SHA256SUMS
+          gpgv --keyring "$PWD/config/includes.chroot/usr/share/zenova/update-key.gpg" \
+            artifacts/iso/zenova-iso-SHA256SUMS.asc artifacts/iso/zenova-iso-SHA256SUMS
           gh release upload "$RELEASE_TAG" \
             artifacts/iso/zenova-production.iso \
-            artifacts/iso/SHA256SUMS \
+            artifacts/iso/zenova-iso-SHA256SUMS \
+            artifacts/iso/zenova-iso-SHA256SUMS.asc \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
           echo "Published zenova-production.iso to $RELEASE_TAG." >> "$GITHUB_STEP_SUMMARY"

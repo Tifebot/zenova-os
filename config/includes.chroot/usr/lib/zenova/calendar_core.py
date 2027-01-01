@@ -50,6 +50,10 @@ def connect(path=None):
         CREATE TABLE IF NOT EXISTS feed_events (feed TEXT NOT NULL, event TEXT NOT NULL,
           PRIMARY KEY(feed,event));
         CREATE TABLE IF NOT EXISTS note_tasks (key TEXT PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS calendars (name TEXT PRIMARY KEY, color TEXT NOT NULL DEFAULT 'blue',
+          hidden INTEGER NOT NULL DEFAULT 0);
+        INSERT OR IGNORE INTO calendars(name) VALUES ('Personal');
+        INSERT OR IGNORE INTO calendars(name) SELECT DISTINCT calendar FROM events WHERE kind='event';
     """)
     if "all_day" not in {r[1] for r in db.execute("PRAGMA table_info(events)")}:
         db.execute("ALTER TABLE events ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0")
@@ -104,9 +108,72 @@ def save(db, item):
         rrulestr(item["rule"], dtstart=start)
     fields = ("id", "title", "start", "end", "zone", "rule", "calendar", "kind", "reminder", "done", "notes", "uid", "all_day")
     with db:
+        if item["kind"] == "event":
+            db.execute("INSERT OR IGNORE INTO calendars(name) VALUES (?)", (item["calendar"],))
         db.execute("INSERT OR REPLACE INTO events (" + ",".join(fields) + ") VALUES (" + ",".join("?" for _ in fields) + ")",
                    [item[k] for k in fields])
     return item["id"]
+
+
+COLORS = ("blue", "green", "peach", "purple", "red")
+
+
+def add_calendar(db, name, color="blue"):
+    name = name.strip()
+    if not name or color not in COLORS:
+        raise ValueError("Enter a calendar name and select a color.")
+    if db.execute("SELECT 1 FROM calendars WHERE name=? COLLATE NOCASE", (name,)).fetchone():
+        raise ValueError("A calendar with this name already exists.")
+    with db:
+        db.execute("INSERT INTO calendars(name,color) VALUES (?,?)", (name, color))
+
+
+def update_calendar(db, old, name, color):
+    name = name.strip()
+    if not name or color not in COLORS:
+        raise ValueError("Enter a calendar name and select a color.")
+    if db.execute("SELECT 1 FROM feeds WHERE name=?", (old,)).fetchone():
+        raise ValueError("Manage subscribed calendars in Desktop Integration.")
+    if old == "Personal" and name != old:
+        raise ValueError("The Personal calendar cannot be renamed.")
+    if old != name and db.execute("SELECT 1 FROM calendars WHERE name=? COLLATE NOCASE", (name,)).fetchone():
+        raise ValueError("A calendar with this name already exists.")
+    with db:
+        db.execute("UPDATE calendars SET name=?,color=? WHERE name=?", (name, color, old))
+        db.execute("UPDATE events SET calendar=? WHERE calendar=?", (name, old))
+
+
+def remove_calendar(db, name):
+    if name == "Personal" or db.execute("SELECT 1 FROM feeds WHERE name=?", (name,)).fetchone():
+        raise ValueError("This calendar cannot be removed here.")
+    with db:
+        db.execute("UPDATE events SET calendar='Personal' WHERE calendar=?", (name,))
+        db.execute("DELETE FROM calendars WHERE name=?", (name,))
+
+
+def recurrence_rule(frequency, interval, ending, count, until, zone):
+    """Build a bounded recurrence rule with an inclusive local end date."""
+    if frequency == "None":
+        return ""
+    if frequency.upper() not in FREQUENCIES[1:]:
+        raise ValueError("Select a supported repeat frequency.")
+    try:
+        interval = int(interval)
+        if not 1 <= interval <= 999:
+            raise ValueError()
+        rule = f"FREQ={frequency.upper()};INTERVAL={interval}"
+        if ending == "After":
+            count = int(count)
+            if not 1 <= count <= 10000:
+                raise ValueError()
+            rule += f";COUNT={count}"
+        elif ending == "On date":
+            date = dt.date.fromisoformat(until)
+            last = dt.datetime.combine(date, dt.time(23, 59, 59), ZoneInfo(zone)).astimezone(UTC)
+            rule += ";UNTIL=" + last.strftime("%Y%m%dT%H%M%SZ")
+    except (ValueError, KeyError) as exc:
+        raise ValueError("Enter a valid repeat interval, count or end date.") from exc
+    return rule
 
 
 def remove(db, ident):

@@ -11,7 +11,8 @@ class Store(Product):
                          ["Discover", "Create", "Work", "Develop", "Play", "Updates"])
         self.catalog = core.catalog()
         self.installed = {}
-        self.updates = set()
+        self.updates = {}
+        self.releases = {}
         self.query = ""
         self.detail = None
         self.details = {}
@@ -29,14 +30,15 @@ class Store(Product):
 
     def refresh_packages(self):
         def work():
-            return core.installed(), core.updates()
+            installed = core.installed()
+            updates, feed_error, releases = core.available_updates(installed)
+            return installed, updates, feed_error, releases
         def done(value, error):
             if error:
                 self.status = error
             else:
-                self.installed, updates = value
-                self.updates = set(updates)
-                self.status = "APT package information is current"
+                self.installed, self.updates, feed_error, self.releases = value
+                self.status = feed_error or "Application update information is current."
             if self.window:
                 self.show_page(self.page_name)
         background(work, done)
@@ -81,13 +83,19 @@ class Store(Product):
         clear(self.results)
         query = self.query.casefold()
         if self.page_name == "Updates" and not query:
-            self.results.append(label(f"{len(self.updates)} package update(s)", "subheading"))
-            self.results.append(button("Open Update Manager", self.open_updater))
-            for pkg in sorted(self.updates):
-                self.results.append(button(pkg, lambda p=pkg: self.open_detail(
-                    dict(name=p, pkg=p, category="Package", subtitle="APT update", icon="package-x-generic-symbolic"))))
-            if not self.updates:
-                self.results.append(label(self.status, "muted"))
+            self.results.append(label(f"{len(self.updates)} application update(s)", "subheading"))
+            actions = box(False)
+            actions.append(button("Check again", self.refresh_packages))
+            actions.append(button("Refresh Debian package lists", self.refresh_lists))
+            self.results.append(actions)
+            for pkg, update in sorted(self.updates.items(), key=lambda pair: pair[1].get("name", pair[0]).casefold()):
+                item = next((i for i in self.catalog if i["pkg"] == pkg), None)
+                if not item:
+                    item = dict(name=pkg, pkg=pkg, category="Package",
+                                subtitle="Application update", icon="package-x-generic-symbolic")
+                self.results.append(self.app_card(item))
+                self.results.append(label(f'{update["installed"]} → {update["version"]}', "muted"))
+            self.results.append(label(self.status, "muted"))
             return
         items = [i for i in self.catalog if
                  (query and query in (i["name"] + " " + i["subtitle"]).casefold()) or
@@ -140,9 +148,14 @@ class Store(Product):
         generation = self.detail_generation
         self.show_page(self.page_name)
         def work():
-            meta = ({"Version": self.installed.get(item["pkg"], "Unknown"), "Description": item["subtitle"]}
-                    if item.get("category") == "Built-in" else core.metadata(item["pkg"]))
-            changelog, date = core.local_changelog(item["pkg"])
+            pkg = item["pkg"]
+            update = self.updates.get(pkg, {})
+            meta = ({"Version": update.get("version", self.installed.get(pkg, "OS built-in")),
+                     "Description": item["subtitle"]} if item.get("category") == "Built-in" else core.metadata(pkg))
+            changelog, date = core.local_changelog(pkg) if not pkg.startswith("zenova-app-") else ("", "")
+            release = self.releases.get(pkg, {})
+            if release.get("changes"):
+                changelog = "\n".join(release["changes"])
             launcher = core.desktop_for_package(item["pkg"]) if item["pkg"] in self.installed and not item.get("desktop") else ""
             return dict(meta=meta, changelog=changelog, date=date, launcher=launcher,
                         installed_date=core.installed_date(item["pkg"]))
@@ -151,8 +164,6 @@ class Store(Product):
                 return
             self.details = value or {"error": error}
             self.show_page(self.page_name)
-            if item.get("category") == "Built-in":
-                self.load_release(item, generation)
         background(work, done)
 
     def render_detail(self):
@@ -162,6 +173,11 @@ class Store(Product):
         panel = card()
         pkg = item["pkg"]
         version = self.installed.get(pkg)
+        if not version and pkg.startswith("zenova-app-") and "zenova-system" in self.installed:
+            version = "OS built-in"
+        update = self.updates.get(pkg)
+        if not version and update and update.get("members"):
+            version = update["installed"]
         meta = self.details.get("meta", {})
         panel.append(label("Installed · " + version if version else "Not installed", "subheading"))
         panel.append(label("Available version · " + meta.get("Version", "Unknown"), "muted"))
@@ -170,15 +186,18 @@ class Store(Product):
         row = box(False)
         if item.get("desktop") and version:
             row.append(button("Open", lambda: self.launch(item["desktop"]), True))
-            row.append(button("Open Update Manager", self.open_updater))
-        else:
-            if version and self.details.get("launcher"):
-                row.append(button("Open", lambda: self.launch_file(self.details["launcher"]), True))
-            if version and pkg in self.updates:
-                row.append(button("Update", lambda: self.install(pkg), True))
-            elif not version and item.get("category") != "Built-in":
-                row.append(button("Install", lambda: self.install(pkg), True))
+        elif version and self.details.get("launcher"):
+            row.append(button("Open", lambda: self.launch_file(self.details["launcher"]), True))
+        if update:
+            row.append(button("Update", lambda: self.install_update(update), True))
+        elif not version and item.get("category") != "Built-in":
+            row.append(button("Install", lambda: self.install(pkg), True))
+        if pkg == "zenova-system":
+            row.append(button("Open Settings", lambda: self.launch("zenova-control-center.desktop")))
         panel.append(row)
+        if update and len(update.get("members", [])) > 1:
+            panel.append(label("Included packages · " + ", ".join(
+                member["name"] for member in update["members"]), "muted"))
         self.body.append(panel)
         description = card()
         description.append(label("About", "subheading"))
@@ -188,11 +207,7 @@ class Store(Product):
         self.body.append(description)
         changes = card()
         changes.append(label("Recent updates and patch notes", "subheading"))
-        if self.details.get("release"):
-            release, date, notes = self.details["release"]
-            changes.append(label(release + " · Published " + date, "muted"))
-            changes.append(label(notes[:6000]))
-        elif self.details.get("changelog"):
+        if self.details.get("changelog"):
             if self.details.get("date"):
                 changes.append(label("Changelog date · " + self.details["date"], "muted"))
             changes.append(label(self.details["changelog"][:6000]))
@@ -200,23 +215,12 @@ class Store(Product):
             changes.append(label("Release notes are not available locally.", "muted"))
         if item.get("category") != "Built-in":
             changes.append(button("Load package changelog", lambda: self.load_changelog(pkg)))
-        elif self.details.get("release_error"):
-            changes.append(label("Could not reach the Zenova release feed.", "muted"))
-            changes.append(button("Retry release notes", lambda: self.load_release(item, self.detail_generation)))
         self.body.append(changes)
 
     def back(self):
         self.detail = None
         self.detail_generation += 1
         self.show_page(self.page_name)
-
-    def load_release(self, item, generation):
-        def done(value, error):
-            if self.detail is item and generation == self.detail_generation:
-                self.details["release"] = value
-                self.details["release_error"] = error
-                self.show_page(self.page_name)
-        background(core.zenova_release, done)
 
     def load_changelog(self, pkg):
         generation = self.detail_generation
@@ -249,8 +253,30 @@ class Store(Product):
         except Exception as exc:
             self.message(str(exc))
 
-    def open_updater(self):
-        self.launch("zenova-update-manager.desktop")
+    def refresh_lists(self):
+        if self.busy:
+            return
+        def start():
+            self.busy = True
+            def done(_, error):
+                self.busy = False
+                if error:
+                    self.message(error)
+                self.refresh_packages()
+            background(core.refresh_lists, done)
+        self.confirm("Refresh package lists?", "Administrator authorization may be required.", start)
+
+    def install_update(self, update):
+        if self.busy:
+            return
+        def start():
+            self.busy = True
+            def done(_, error):
+                self.busy = False
+                self.message(error or "Application update completed. Reopen the app to use the new version.")
+                self.refresh_packages()
+            background(lambda: core.install_update(update), done)
+        self.confirm("Update application?", f'{update["name"]} → {update["version"]}. Administrator authorization may be required.', start)
 
     def install(self, pkg):
         if self.busy:

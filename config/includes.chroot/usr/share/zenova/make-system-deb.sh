@@ -75,7 +75,12 @@ find "$w/usr/lib/zenova" -type d -name __pycache__ -prune -exec rm -rf {} +
 
 mkdir -p "$w/usr/bin"
 for bin in $apps; do
-  install -m 0755 "$root/usr/bin/$bin" "$w/usr/bin/$bin"
+  mkdir -p "$w/usr/lib/zenova/builtin"
+  install -m 0755 "$root/usr/bin/$bin" "$w/usr/lib/zenova/builtin/$bin"
+done
+for bin in $apps; do
+  printf '#!/bin/sh\nexec /usr/lib/zenova/run-app %s "$@"\n' "$bin" > "$w/usr/bin/$bin"
+  chmod 755 "$w/usr/bin/$bin"
 done
 
 mkdir "$w/DEBIAN"

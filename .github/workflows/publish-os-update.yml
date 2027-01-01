@@ -7,11 +7,16 @@ name: Publish Zenova OS update
       - "config/includes.chroot/usr/**"
       - "apps/**"
       - "scripts/build-files.sh"
+      - "scripts/app-versions.py"
+      - "scripts/prepare-update-release.sh"
       - "config/includes.chroot/etc/dconf/**"
       - "config/includes.chroot/etc/xdg/**"
       - "config/includes.chroot/etc/default/**"
       - ".github/workflows/publish-os-update.yml"
   workflow_dispatch:
+concurrency:
+  group: zenova-os-update-release
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -31,11 +36,13 @@ jobs:
           fi
           sh scripts/build-files.sh
           mkdir dist
-          v="0.1.${GITHUB_RUN_NUMBER}"
+          v=$(python3 -c 'import json; print(json.load(open("config/includes.chroot/usr/share/zenova/app-versions.json"))["system"])')
           sh config/includes.chroot/usr/share/zenova/make-system-deb.sh \
             "$v" config/includes.chroot "dist/zenova-system_${v}_all.deb"
-          (cd dist && sha256sum -- *.deb > SHA256SUMS)
+          python3 config/includes.chroot/usr/share/zenova/make-app-debs.py config/includes.chroot dist
+          cp config/includes.chroot/usr/share/zenova/app-notes.json dist/app-notes.json
           sh scripts/release-notes.sh "$v" dist/NOTES.txt
+          sh scripts/prepare-update-release.sh dist "$PWD/config/includes.chroot/usr/share/zenova/update-key.gpg"
           printf '%s\n' "$FEED_SIGNING_KEY" | gpg --batch --import
           gpg --batch --yes --armor --detach-sign dist/SHA256SUMS
           gpgv --keyring "$PWD/config/includes.chroot/usr/share/zenova/update-key.gpg" \

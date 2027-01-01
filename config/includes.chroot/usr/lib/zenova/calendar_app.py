@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 """Zenova Calendar desktop application."""
 import datetime as dt
-import hashlib
 import sys
 from zoneinfo import ZoneInfo
 import calendar_core as core
@@ -16,7 +15,7 @@ class Calendar(Product):
         self.date = dt.date.today()
         self.view = "Week"
         self.query = ""
-        self.hidden_calendars = set()
+        self.weekends = core.setting(self.db, "show_weekends", "0") == "1" or self.date.weekday() >= 5
         self.set_flags(Gio.ApplicationFlags.HANDLES_OPEN)
 
     def do_open(self, files, _count, _hint):
@@ -26,35 +25,59 @@ class Calendar(Product):
             if path:
                 self.confirm("Import calendar?", path, lambda p=path: self.import_file(p))
 
-    @staticmethod
-    def color(name):
-        return ["blue", "green", "peach"][int(hashlib.sha256(name.encode()).hexdigest()[:8], 16) % 3]
+    def color(self, name):
+        row = self.db.execute("SELECT color FROM calendars WHERE name=?", (name,)).fetchone()
+        return row[0] if row and row[0] in core.COLORS else "blue"
 
     def sidebar_extra(self):
         self.side_detail.append(Gtk.Separator())
         self.side_detail.append(label("CALENDARS", "kicker"))
-        names = [r[0] for r in self.db.execute("SELECT DISTINCT calendar FROM events WHERE kind='event' ORDER BY calendar")]
-        if not names:
-            self.side_detail.append(label("No calendars yet", "muted"))
-        for name in names:
-            check = Gtk.CheckButton(label="●  " + name, active=name not in self.hidden_calendars)
+        for row in self.db.execute("SELECT * FROM calendars ORDER BY name"):
+            name = row["name"]
+            line = box(False, 4)
+            check = Gtk.CheckButton(label=name, active=not row["hidden"])
+            check.set_hexpand(True)
             def toggle(w, n=name):
-                if w.get_active():
-                    self.hidden_calendars.discard(n)
-                else:
-                    self.hidden_calendars.add(n)
+                with self.db:
+                    self.db.execute("UPDATE calendars SET hidden=? WHERE name=?", (int(not w.get_active()), n))
                 self.show_page(self.page_name)
             check.connect("toggled", toggle)
-            self.side_detail.append(check)
+            line.append(check)
+            line.append(button("…", lambda n=name: self.edit_calendar(n)))
+            self.side_detail.append(line)
+        self.side_detail.append(button("Add calendar", lambda: self.edit_calendar()))
+        hidden = {r[0] for r in self.db.execute("SELECT name FROM calendars WHERE hidden=1")}
         now = dt.datetime.now(dt.timezone.utc)
         upcoming = [e for e in core.occurrences(self.db, now, now + dt.timedelta(days=7))
-                    if e["finish"] > now and e["calendar"] not in self.hidden_calendars]
+                    if e["finish"] > now and e["calendar"] not in hidden]
         if upcoming:
             panel = card()
             panel.append(label("NEXT EVENT", "kicker"))
             panel.append(label(upcoming[0]["title"], "muted"))
             panel.append(label(upcoming[0]["occurrence"].astimezone().strftime("%a %H:%M"), "muted"))
             self.side_detail.append(panel)
+
+    def edit_calendar(self, old=None):
+        if old and self.db.execute("SELECT 1 FROM feeds WHERE name=?", (old,)).fetchone():
+            self.message("Manage this subscription in Desktop Integration.")
+            return
+        name = entry(old or "", "Calendar name")
+        color = choice(core.COLORS, self.color(old) if old else "blue")
+        def save():
+            if old:
+                core.update_calendar(self.db, old, name.get_text(), color.get_active_text())
+            else:
+                core.add_calendar(self.db, name.get_text(), color.get_active_text())
+            self.refresh()
+        dialog = form(self.window, "Edit calendar" if old else "New calendar",
+                      [("Name", name), ("Color", color)], save)
+        if old and old != "Personal":
+            dialog.add_button("Remove", Gtk.ResponseType.REJECT)
+            def response(d, result):
+                if result == Gtk.ResponseType.REJECT:
+                    self.confirm("Remove calendar?", "Its events will move to Personal.",
+                                 lambda: (core.remove_calendar(self.db, old), self.refresh()))
+            dialog.connect("response", response)
 
     def refresh(self):
         core.agenda_tick(self.db, notify=False)
@@ -78,6 +101,14 @@ class Calendar(Product):
         view = choice(["Day", "Week", "Month"], self.view)
         view.connect("changed", lambda w: self.change_view(w.get_active_text()))
         controls.append(view)
+        weekends = Gtk.CheckButton(label="Weekends", active=self.weekends)
+        def toggle_weekends(w):
+            self.weekends = w.get_active()
+            core.set_setting(self.db, "show_weekends", int(self.weekends))
+            self.show_page(self.page_name)
+        weekends.connect("toggled", toggle_weekends)
+        if self.view == "Week":
+            controls.append(weekends)
         self.body.append(controls)
         search = Gtk.SearchEntry(placeholder_text="Search events")
         search.set_text(self.query)
@@ -87,13 +118,15 @@ class Calendar(Product):
         if self.view == "Day":
             begin, days = self.date, 1
         elif self.view == "Week":
-            begin, days = self.date - dt.timedelta(days=self.date.weekday()), 7
+            begin = self.date - dt.timedelta(days=self.date.weekday())
+            days = 7 if self.weekends else 5
         else:
             first = self.date.replace(day=1)
             begin, days = first - dt.timedelta(days=first.weekday()), 42
         start = dt.datetime.combine(begin, dt.time(), zone)
+        hidden = {r[0] for r in self.db.execute("SELECT name FROM calendars WHERE hidden=1")}
         events = [e for e in core.occurrences(self.db, start, start + dt.timedelta(days=days))
-                  if e["calendar"] not in self.hidden_calendars]
+                  if e["calendar"] not in hidden]
         if self.query:
             # Search all stored events, including recurring series outside the displayed week.
             panel = card()
@@ -105,14 +138,14 @@ class Calendar(Product):
             self.body.append(panel)
             return
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
-        columns = 7 if self.view != "Day" else 1
+        columns = (5 if self.view == "Week" and not self.weekends else 7) if self.view != "Day" else 1
         for i in range(days):
             day = begin + dt.timedelta(days=i)
             tile = box(spacing=6)
             tile.add_css_class("daycell")
             if day == dt.date.today():
                 tile.add_css_class("today")
-            tile.set_size_request(-1, 270 if self.view != "Month" else 90)
+            tile.set_size_request(-1, 360 if self.view != "Month" else 90)
             tile.set_valign(Gtk.Align.FILL)
             tile.append(label(day.strftime("%a %-d").upper(), "kicker"))
             day_start = dt.datetime.combine(day, dt.time(), zone)
@@ -125,7 +158,8 @@ class Calendar(Product):
                     b.add_css_class("event")
                     b.add_css_class(self.color(event["calendar"]))
                     tile.append(b)
-            tile.append(button("+", lambda d=day: self.event_form(day=d)))
+            if self.view == "Day":
+                tile.append(button("New event", lambda d=day: self.event_form(day=d)))
             grid.attach(tile, i % columns, i // columns, 1, 1)
         self.body.append(grid)
         row = box(False)
@@ -143,10 +177,16 @@ class Calendar(Product):
 
     def today(self):
         self.date = dt.date.today()
+        if self.view == "Week" and self.date.weekday() >= 5:
+            self.weekends = True
+            core.set_setting(self.db, "show_weekends", "1")
         self.show_page(self.page_name)
 
     def change_view(self, view):
         self.view = view
+        if view == "Week" and self.date.weekday() >= 5 and not self.weekends:
+            self.weekends = True
+            core.set_setting(self.db, "show_weekends", "1")
         self.show_page(self.page_name)
 
     def search(self, query):
@@ -174,12 +214,22 @@ class Calendar(Product):
         original_rule = item.get("rule", "")
         freq = next((r for r in rules if "FREQ=" + r.upper() in original_rule), "None")
         repeat = choice(rules, freq)
+        parts = dict(part.split("=", 1) for part in original_rule.split(";") if "=" in part)
+        interval = entry(parts.get("INTERVAL", "1"))
+        ending = choice(["Never", "After", "On date"],
+                        "After" if "COUNT" in parts else "On date" if "UNTIL" in parts else "Never")
+        count = entry(parts.get("COUNT", "10"))
+        until_value = parts.get("UNTIL", "")[:8]
+        until = entry((until_value[:4] + "-" + until_value[4:6] + "-" + until_value[6:8])
+                      if len(until_value) == 8 else (start.date() + dt.timedelta(days=30)).isoformat())
+        original_options = (freq, interval.get_text(), ending.get_active_text(), count.get_text(), until.get_text())
         reminders = ["None", "At start", "5 minutes", "15 minutes", "30 minutes", "1 hour", "1 day"]
         values = [-1, 0, 5, 15, 30, 60, 1440]
         reminder = choice(reminders, reminders[values.index(item.get("reminder", -1))] if item.get("reminder", -1) in values else "None")
         fields = [("Title", title), ("Start date", date), ("Start time", time), ("End date (exclusive for all-day events)", enddate),
                   ("End time", endtime), ("", all_day), ("Timezone", tz), ("Calendar", calendar), ("Repeat", repeat),
-                  ("Reminder", reminder), ("Notes", notes)]
+                  ("Repeat every", interval), ("Repeat ends", ending), ("Occurrence count", count),
+                  ("Repeat until date", until), ("Reminder", reminder), ("Notes", notes)]
         def save():
             try:
                 z = ZoneInfo(tz.get_text().strip())
@@ -191,7 +241,13 @@ class Calendar(Product):
             except (ValueError, KeyError) as exc:
                 raise ValueError("Enter valid dates, times and an IANA timezone.") from exc
             new_rule = repeat.get_active_text()
-            rule = original_rule if new_rule == freq else ("" if new_rule == "None" else "FREQ=" + new_rule.upper())
+            options = (new_rule, interval.get_text(), ending.get_active_text(), count.get_text(), until.get_text())
+            rule = original_rule if options == original_options else core.recurrence_rule(
+                *options, tz.get_text().strip())
+            if rule and "UNTIL=" in rule:
+                limit = rule.split("UNTIL=", 1)[1].split(";", 1)[0]
+                if limit < a.astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ"):
+                    raise ValueError("The repeat end date must be on or after the event start.")
             data = dict(title=title.get_text().strip(), start=a.isoformat(), end=b.isoformat(),
                         zone=tz.get_text().strip(), calendar=calendar.get_text().strip() or "Personal",
                         rule=rule, reminder=values[reminder.get_active()], notes=notes.get_text(),

@@ -2,10 +2,13 @@
 import email.utils
 import gzip
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
-import urllib.request
+from package_routes import app_family, application_packages, parse_upgrade_lines, route
+from update_core import is_newer_version
+import zenova_updates
 
 PACKAGE = re.compile(r"^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?$")
 
@@ -25,7 +28,22 @@ def installed():
 
 def updates():
     out = command(["apt-get", "-s", "upgrade"], timeout=120)
-    return [line.split()[1] for line in out.splitlines() if line.startswith("Inst ") and len(line.split()) > 1]
+    application_packages.cache_clear()
+    apps = application_packages()
+    groups = {}
+    for item in parse_upgrade_lines(out):
+        family = app_family(item["name"], apps)
+        if family:
+            groups.setdefault(family, []).append(item)
+    result = {}
+    for family, members in groups.items():
+        primary = next((item for item in members if item["name"].split(":")[0] == family), members[0])
+        result[family] = dict(primary, pkg=family, members=members)
+    return result
+
+
+def refresh_lists():
+    return command(["pkexec", "apt-get", "update"], timeout=900)
 
 
 def metadata(pkg):
@@ -51,10 +69,11 @@ def search(query):
         return []
     text = command(["apt-cache", "search", "--names-only", "--", re.escape(query.strip())], timeout=45)
     result = []
+    apps = application_packages()
     lines = sorted(text.splitlines(), key=lambda line: (not line.lower().startswith(query.strip().lower()), line))
     for line in lines[:100]:
         name, _, description = line.partition(" - ")
-        if PACKAGE.fullmatch(name):
+        if PACKAGE.fullmatch(name) and route({"name": name}, apps) == "app":
             result.append(dict(name=name, pkg=name, category="Package", subtitle=description,
                                icon="package-x-generic-symbolic"))
     return result
@@ -122,20 +141,37 @@ def install(pkg):
 
 
 def catalog():
-    path = Path(__file__).resolve().parents[2] / "share/zenova/store-catalog.json"
+    path = Path(os.environ.get("ZENOVA_APP_DATA", Path(__file__).resolve().parents[2] / "share/zenova")) / "store-catalog.json"
     return json.loads(path.read_text())
 
 
-def zenova_release():
-    """Read public release notes and the actual system asset publication date."""
-    from update_manager import OS_BASE, _download
-    req = urllib.request.Request("https://api.github.com/repos/Tifebot/zenova-os/releases/tags/zenova-os-update",
-                                 headers={"User-Agent": "Zenova-Store", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        release = json.loads(response.read(2_000_000))
-    assets = [a for a in release.get("assets", []) if re.fullmatch(r"zenova-system_[0-9][A-Za-z0-9.+~-]*_all[.]deb", a["name"])]
-    if not assets:
-        raise RuntimeError("No published Zenova system package was found.")
-    asset = max(assets, key=lambda a: a.get("updated_at", ""))
-    notes = _download(OS_BASE + "NOTES.txt", 300000).decode("utf-8", "replace")
-    return asset["name"], asset.get("updated_at", "")[:10], notes[:20000]
+def available_updates(installed_versions):
+    result = updates()
+    error, releases = "", {}
+    try:
+        releases = zenova_updates.app_releases()
+        for pkg, release in releases.items():
+            current = installed_versions.get(pkg)
+            if not current or is_newer_version(release["version"], current):
+                result[pkg] = dict(release, kind="zenova-app", installed=current or "OS built-in")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        error = "The signed Zenova app feed could not be checked: " + str(exc)
+    return result, error, releases
+
+
+def install_update(update):
+    if update["kind"] == "zenova-app":
+        return zenova_updates.install_app(update)
+    from package_routes import pinned_specs
+    members = update.get("members", [update])
+    specs = pinned_specs(members)
+    simulation = subprocess.run(["apt-get", "-s", "--no-remove", "--only-upgrade",
+                                 "--no-install-recommends", "install", "--", *specs],
+                                capture_output=True, text=True, timeout=180, check=False)
+    planned = parse_upgrade_lines(simulation.stdout)
+    expected = {(item["name"], item["version"]) for item in members}
+    if (simulation.returncode or any(line.startswith("Remv ") for line in simulation.stdout.splitlines())
+            or {(p["name"], p["version"]) for p in planned} != expected):
+        raise RuntimeError("This update needs additional package changes. Update system components in Settings first, then try again.")
+    return command(["pkexec", "apt-get", "install", "-y", "--no-remove", "--only-upgrade",
+                    "--no-install-recommends", "--", *specs], timeout=1800)

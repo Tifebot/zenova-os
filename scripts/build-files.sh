@@ -46,3 +46,6 @@ for app in zenova-files zenova-notes zenova-photos zenova-music zenova-store zen
   install -Dm755 "/tmp/target/release/$app" "/src/config/includes.chroot/usr/bin/$app"
 done
 CONTAINER_SCRIPT
+
+# Generate the same component versions for the ISO and signed update feed.
+python3 "$ROOT/scripts/app-versions.py"

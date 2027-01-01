@@ -13,12 +13,10 @@ changes, along with earlier visual layouts, Files USB and phone support,
 window controls and Settings hardware controls. Hardware and installation
 results can vary by machine.
 
-The desktop update was published from commit
-[`db92ef0`](https://github.com/Tifebot/zenova-os/commit/db92ef0).
-The [update publisher](https://github.com/Tifebot/zenova-os/actions/runs/53132273690)
-completed successfully. The [ISO pipeline](https://github.com/Tifebot/zenova-os/actions/runs/53132273752)
-uses that same commit. Its production build was still running when this
-README was written. Check the run for the final result and source SHA.
+The latest documented update separates system updates from application updates
+and expands Calendar and Backup. Check the [Actions page](https://github.com/Tifebot/zenova-os/actions)
+for build results and the source commit of each published release. Runtime
+acceptance on physical hardware remains important.
 
 ## Desktop experience
 
@@ -56,7 +54,7 @@ first because logging out closes your session.
 | Zenova Code | Edit code, browse projects and use the terminal. |
 | Zenova Connect | View supported connected devices and notifications. |
 | Zenova Browser | Browse the web using WebKitGTK. |
-| Zenova Update Manager | Check for and install signed Zenova system updates. |
+| Zenova Update Manager | Review and install system updates from Settings. |
 | Zenova Setup | Install Zenova with a guided disk-selection and confirmation flow. |
 
 Desktop applications use Rust or Python with GTK4. Store, Calendar, Backup,
@@ -75,16 +73,17 @@ underlying packages remain available for system components.
 
 Select any Store card to see its description, installed and available versions,
 and available changelog or Zenova release notes. Package dates come from
-changelogs, installation logs or the published Zenova release asset when
-available. Opening Zenova release details contacts the public release feed.
-Installing or updating Debian packages requires system authorization. Use
-Update Manager for signed Zenova OS updates.
+changelogs or installation logs when available. The Store checks the signed
+Zenova application feed for versions and change notes. Use **Store → Updates**
+for application updates, including Zenova Store and Debian apps such as VLC.
+Installing packages may require system authorization.
 
 ## Calendar and Backup
 
 Calendar stores events and tasks in the user's local data directory. It supports
 day, week and month views, recurring events, time zones, reminders and calendar
-filtering. Import open checklists from Notes as independent reminders. HTTPS
+filtering, persistent calendar colors and visibility, and repeat intervals and
+end dates. Import open checklists from Notes as independent reminders. HTTPS
 subscriptions are read-only and store private URLs in the desktop secret service.
 Desktop and lock-screen event titles are hidden by default. The optional Focus
 setting temporarily silences notification banners during events in a calendar
@@ -97,19 +96,32 @@ location separate from the repository. Scheduled backups require the user
 session and available destination. Verification reads the repository and can
 take time. Restore to a new folder or, for paths within your home directory,
 to the original location with an explicit overwrite choice. Pruning requires
-a preview and confirmation. This tool restores files and does not create
-bootable disk images.
+a preview and confirmation. Backup shows progress and can be cancelled.
+System Recovery can test a restore plan and download a signed Zenova ISO or
+write a verified ISO to an unmounted removable drive. Writing erases the
+selected drive and requires authorization and an exact confirmation. File
+snapshots do not provide full operating-system rollback or bootable disk images.
 
 ## Install an update
 
-1. Open **Zenova Update Manager** and check for updates.
-2. Review the available update and install it using the system authorization
-   prompt when requested.
-3. Wait for installation to finish. Log out and back in for shell changes.
+1. Open **Settings → Software Update** for Zenova OS, security patches and
+   system components. Review and install the selected updates.
+2. Open **Zenova Store → Updates** for application updates. Refresh Debian
+   package lists there if needed, then open an application to review and update it.
+3. Authorize installations when prompted. Log out and back in for shell changes.
 
-Updates are distributed as Debian packages with a signed checksum manifest.
-The updater verifies the signature using its pinned public key. Keep your
-system backed up and do not bypass a signature failure.
+Zenova updates are distributed as Debian packages with a signed checksum
+manifest. The updater verifies the signature using its pinned public key. On
+older installations, install the system update first, then install the separate
+Zenova application packages offered in Store → Updates. Keep your system backed
+up and do not bypass a signature failure.
+
+The release publisher builds individual Zenova application packages. Their
+versions follow the source changes for each app, and the signed feed supplies
+their checksums and change notes. The system package retains the built-in
+launchers as a fallback for older installations. Debian application updates
+are grouped with their app in Store, including related plugins and data.
+System components remain in Settings.
 
 ## Obtain and test an ISO
 
@@ -118,7 +130,9 @@ system backed up and do not bypass a signature failure.
 2. Check its commit SHA and download the production ISO artifact or the
    published `zenova-production.iso` from the
    [development release](https://github.com/Tifebot/zenova-os/releases/tag/zenova-os-update).
-3. Verify its SHA-256 against the checksum for that build.
+3. Verify its SHA-256 against the checksum for that build. The published
+   `zenova-iso-SHA256SUMS` and its `.asc` signature are separate from the
+   application update manifest.
 4. Boot it in a disposable UEFI virtual machine first. Test the live desktop
    and installation on a virtual disk before using physical hardware.
 

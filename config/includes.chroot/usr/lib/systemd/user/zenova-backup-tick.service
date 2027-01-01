@@ -3,4 +3,4 @@ Description=Zenova Backup background tasks
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/lib/zenova/backup_tick.py
+ExecStart=/usr/lib/zenova/run-app zenova-backup --zenova-task backup_tick.py

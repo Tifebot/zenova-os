@@ -816,7 +816,7 @@ class ControlCenter(Gtk.Application):
         upd_badge.append(Gtk.Image.new_from_icon_name("software-update-available-symbolic"))
         upd_txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
         upd_txt.append(Gtk.Label(label="Software Update", xalign=0))
-        upd_sub = Gtk.Label(label="Check for Zenova OS and Debian package updates", xalign=0)
+        upd_sub = Gtk.Label(label="Check for Zenova OS, security and system component updates", xalign=0)
         upd_sub.add_css_class("page-subtitle")
         upd_txt.append(upd_sub)
         upd_row.append(upd_badge)

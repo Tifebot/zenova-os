@@ -14,6 +14,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
+from package_routes import application_packages, parse_upgrade_lines, pinned_specs, route
+
 from update_core import (MAX_OS_PACKAGE_BYTES, friendly_error, human_size, is_newer_version,
                          verify_release_signature, verify_sha256_file)
 
@@ -83,36 +85,6 @@ def apt_size(spec: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def parse_upgrade_lines(output: str) -> list[dict]:
-    updates = []
-    for line in output.splitlines():
-        if not line.startswith("Inst "):
-            continue
-        match = re.match(r"^Inst\s+(\S+)(?:\s+\[([^]]+)\])?\s+\((\S+)", line)
-        if not match:
-            continue
-        updates.append({
-            "name": match.group(1),
-            "installed": match.group(2) or "unknown",
-            "version": match.group(3),
-            "raw": line,
-            "kind": "apt",
-        })
-    return updates
-
-
-def pinned_specs(updates: list[dict]) -> list[str]:
-    specs = []
-    for update in updates:
-        name, version = update["name"], update["version"]
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+.-]*", name):
-            raise ValueError("APT returned an unsafe package name.")
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+:~_-]*", version):
-            raise ValueError("APT returned an unsafe package version.")
-        specs.append(f"{name}={version}")
-    return sorted(set(specs))
-
-
 class ZenovaUpdater(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="name.zenova.Updater")
@@ -137,10 +109,10 @@ class ZenovaUpdater(Gtk.Application):
         root.set_margin_top(22); root.set_margin_bottom(22)
         root.set_margin_start(24); root.set_margin_end(24)
 
-        heading = Gtk.Label(label="Software Update")
+        heading = Gtk.Label(label="System Update")
         heading.add_css_class("title-1"); heading.set_xalign(0)
         root.append(heading)
-        intro = Gtk.Label(label="Keep Zenova and its applications up to date. Review each available update, read its changes, then install only the updates you choose.")
+        intro = Gtk.Label(label="Update Zenova OS, security patches and system components. Application updates are available in Zenova Store → Updates.")
         intro.set_wrap(True); intro.set_xalign(0)
         root.append(intro)
 
@@ -323,7 +295,9 @@ class ZenovaUpdater(Gtk.Application):
             if result.returncode:
                 GLib.idle_add(self.finish_check, [], "APT could not calculate the available updates.", result.stderr[-7000:])
                 return
-            updates = parse_upgrade_lines(result.stdout)
+            application_packages.cache_clear()
+            apps = application_packages()
+            updates = [item for item in parse_upgrade_lines(result.stdout) if route(item, apps) == "system"]
             component_note = ""
             try:
                 target, url, digest = find_os_release()

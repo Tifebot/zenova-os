@@ -6,6 +6,10 @@ import json
 import os
 from pathlib import Path
 import secrets
+import select
+import signal
+import time
+import tempfile
 import subprocess
 import uuid
 
@@ -137,7 +141,7 @@ def active():
     return next((r for r in cfg["repositories"] if r["id"] == cfg["active"]), None)
 
 
-def backup(repo):
+def backup(repo, progress=None, cancel=None):
     sources = [str(Path(p).expanduser().absolute()) for p in repo["sources"]]
     if not sources or any(not Path(p).exists() for p in sources):
         raise ValueError("Select existing source folders before backing up.")
@@ -151,7 +155,53 @@ def backup(repo):
     for pattern in repo["excludes"]:
         args.extend(["--exclude", pattern])
     args.extend(["--", *sources])
-    return operation(repo, "Backup", args)
+    if progress is None:
+        return operation(repo, "Backup", args)
+    check_destination(repo)
+    command = ["restic", "--repo", repo["location"], "--password-file",
+               str(private_dir() / (repo["id"] + ".key")), *args]
+    with locked():
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        pending, errors = b"", []
+        interrupted = None
+        try:
+            while True:
+                if cancel and cancel.is_set() and interrupted is None and process.poll() is None:
+                    process.send_signal(signal.SIGINT)
+                    interrupted = time.monotonic()
+                if interrupted is not None and time.monotonic() - interrupted > 20 and process.poll() is None:
+                    process.kill()
+                ready, _, _ = select.select([process.stdout], [], [], 0.2)
+                if not ready:
+                    continue
+                chunk = os.read(process.stdout.fileno(), 65536)
+                if not chunk:
+                    break
+                pending += chunk
+                while b"\n" in pending:
+                    line, pending = pending.split(b"\n", 1)
+                    try:
+                        event = json.loads(line)
+                    except (ValueError, UnicodeError):
+                        errors.append(line.decode(errors="replace")[-1000:])
+                        errors = errors[-5:]
+                        continue
+                    if event.get("message_type") == "status":
+                        progress(event)
+            code = process.wait()
+            if interrupted is not None:
+                raise RuntimeError("Backup cancelled.")
+            if code:
+                raise RuntimeError("\n".join(errors) or f"Restic exited with status {code}.")
+        except Exception as exc:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+            record(repo, "Backup", False, str(exc))
+            raise
+        finally:
+            process.stdout.close()
+        record(repo, "Backup", True, "Completed")
 
 
 def operation(repo, title, args, timeout=None):
@@ -280,3 +330,11 @@ def retention(repo, prune=False):
     args = ["forget", "--keep-last", str(keep)]
     args.extend(["--prune"] if prune else ["--dry-run"])
     return operation(repo, "Retention" if prune else "Retention preview", args)
+
+
+def dry_restore(repo, snapshot):
+    """Ask Restic to plan a restore without writing any restored files."""
+    if not snapshot or not all(c in "0123456789abcdef" for c in snapshot):
+        raise ValueError("Invalid snapshot ID.")
+    with tempfile.TemporaryDirectory(prefix="zenova-restore-test-") as target:
+        return operation(repo, "Restore test", ["restore", snapshot, "--target", target, "--dry-run", "--json"])

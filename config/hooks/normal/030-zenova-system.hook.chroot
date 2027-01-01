@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
-sh /usr/share/zenova/make-system-deb.sh 0.1.0 / /tmp/zenova-system.deb
+# Build app packages before replacing the build-time native executables with launchers.
+python3 /usr/share/zenova/make-app-debs.py / /tmp/zenova-app-debs
+version=$(python3 -c 'import json; print(json.load(open("/usr/share/zenova/app-versions.json"))["system"])')
+sh /usr/share/zenova/make-system-deb.sh "$version" / /tmp/zenova-system.deb
 dpkg -i /tmp/zenova-system.deb
-rm /tmp/zenova-system.deb
+dpkg -i /tmp/zenova-app-debs/*.deb
+rm -rf /tmp/zenova-system.deb /tmp/zenova-app-debs

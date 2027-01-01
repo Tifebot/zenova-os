@@ -3,4 +3,4 @@ Description=Zenova Calendar background tasks
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/lib/zenova/calendar_tick.py
+ExecStart=/usr/lib/zenova/run-app zenova-calendar --zenova-task calendar_tick.py

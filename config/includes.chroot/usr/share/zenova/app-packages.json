@@ -1,0 +1,12 @@
+{
+  "files": {"name": "Zenova Files", "native": true},
+  "notes": {"name": "Zenova Notes", "native": true},
+  "photos": {"name": "Zenova Photos", "native": true},
+  "music": {"name": "Zenova Music", "native": true},
+  "store": {"name": "Zenova Store", "native": true, "lib": ["store_app.py", "store_core.py", "product_ui.py"], "share": ["store-catalog.json", "ui/store-logo.png"]},
+  "code": {"name": "Zenova Code", "native": true},
+  "connect": {"name": "Zenova Connect", "native": true},
+  "browser": {"name": "Zenova Browser", "native": true},
+  "calendar": {"name": "Zenova Calendar", "lib": ["calendar_app.py", "calendar_core.py", "calendar_feeds.py", "calendar_tick.py", "product_ui.py"], "share": ["ui/calendar-logo.png"]},
+  "backup": {"name": "Zenova Backup", "lib": ["backup_app.py", "backup_core.py", "backup_tick.py", "product_ui.py"], "share": ["ui/backup-logo.png"]}
+}

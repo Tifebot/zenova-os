@@ -52,6 +52,26 @@ class CalendarTests(IsolatedTest):
         self.assertEqual([e["occurrence"].hour for e in events], [9, 9, 9])
         self.assertNotEqual(events[0]["occurrence"].utcoffset(), events[1]["occurrence"].utcoffset())
 
+    def test_calendar_management_preserves_events(self):
+        calendar.add_calendar(self.db, "Work", "green")
+        ident = self.event(calendar="Work")
+        calendar.update_calendar(self.db, "Work", "Office", "peach")
+        self.assertEqual(self.db.execute("SELECT calendar FROM events WHERE id=?", (ident,)).fetchone()[0], "Office")
+        calendar.remove_calendar(self.db, "Office")
+        self.assertEqual(self.db.execute("SELECT calendar FROM events WHERE id=?", (ident,)).fetchone()[0], "Personal")
+        with self.assertRaises(ValueError):
+            calendar.update_calendar(self.db, "Personal", "Other", "blue")
+        with self.assertRaises(ValueError):
+            calendar.add_calendar(self.db, "personal")
+
+    def test_repeat_rule_bounds_and_local_end_date(self):
+        rule = calendar.recurrence_rule("Weekly", "2", "After", "3", "", "UTC")
+        self.assertEqual(rule, "FREQ=WEEKLY;INTERVAL=2;COUNT=3")
+        rule = calendar.recurrence_rule("Daily", "1", "On date", "", "2026-03-01", "America/New_York")
+        self.assertIn("UNTIL=20260302T045959Z", rule)
+        with self.assertRaises(ValueError):
+            calendar.recurrence_rule("Daily", "0", "Never", "", "", "UTC")
+
     def test_validation_and_delete(self):
         with self.assertRaises(ValueError):
             self.event(end="2026-02-01T10:00:00-05:00")
@@ -143,13 +163,15 @@ class BackupTests(IsolatedTest):
         (source / "other.txt").write_text("other")
         repo = backup.add_repository(str(self.root / "repo"))
         repo["sources"] = [str(source)]
-        backup.backup(repo)
+        progress = []
+        backup.backup(repo, progress.append)
         snapshot = backup.snapshots(repo)[0]["id"]
         restored = backup.restore(repo, snapshot, self.root)
         self.assertEqual(next(restored.rglob("sample.txt")).read_text(), "hello")
         selected = backup.restore(repo, snapshot, self.root, str(source / "sample.txt"))
         self.assertEqual(next(selected.rglob("sample.txt")).read_text(), "hello")
         self.assertFalse(list(selected.rglob("other.txt")))
+        self.assertIsInstance(backup.dry_restore(repo, snapshot), str)
         backup.operation(repo, "Verification", ["check", "--read-data"])
         backup.retention(repo)
 

@@ -1,4 +1,5 @@
 """Shared GTK layout for Zenova Calendar and Backup."""
+import os
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
@@ -19,6 +20,8 @@ window.product { background: #14171d; color: #e2e4ed; }
 .product .event { background: #292d35; color: #e2e4ed; border-radius: 10px; border: none; border-left: 4px solid #3b6fe8; }
 .product .event.green { border-left-color: #24c36a; }
 .product .event.peach { border-left-color: #ffba91; }
+.product .event.purple { border-left-color: #b293ff; }
+.product .event.red { border-left-color: #f47c86; }
 .product .event label { color: inherit; }
 .product .metric { padding: 16px; }
 .product .light .daycell, .product.light .daycell { background: white; }
@@ -101,7 +104,7 @@ class Product(Gtk.Application):
         side.set_size_request(220, -1)
         brand = box(False, 8)
         from pathlib import Path
-        path = Path(__file__).resolve().parents[2] / "share/zenova/ui" / self.logo
+        path = Path(os.environ.get("ZENOVA_APP_ASSETS", Path(__file__).resolve().parents[2] / "share/zenova/ui")) / self.logo
         if path.exists():
             from gi.repository import GdkPixbuf
             brand.append(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 36, 36, True)))
@@ -205,7 +208,13 @@ def form(parent, title, fields, submit):
     dialog = Gtk.Dialog(title=title, transient_for=parent, modal=True)
     dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
     dialog.add_button("Save", Gtk.ResponseType.OK)
-    content = dialog.get_content_area()
+    dialog.set_default_size(460, -1)
+    outer = dialog.get_content_area()
+    scroll = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=520)
+    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    content = box(spacing=12)
+    scroll.set_child(content)
+    outer.append(scroll)
     content.set_spacing(12)
     content.set_margin_start(20)
     content.set_margin_end(20)

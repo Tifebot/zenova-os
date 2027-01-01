@@ -37,10 +37,13 @@ def add(db, name, url):
     if not name:
         raise ValueError("A calendar name is required.")
     validate_url(url)
+    if db.execute("SELECT 1 FROM calendars WHERE name=? COLLATE NOCASE", (name,)).fetchone():
+        raise ValueError("A calendar with this name already exists.")
     ident = str(uuid.uuid4())
     secret("store", ident, url + "\n")
     with db:
         db.execute("INSERT INTO feeds(id,name) VALUES (?,?)", (ident, name))
+        db.execute("INSERT INTO calendars(name) VALUES (?)", (name,))
     return ident
 
 
@@ -85,7 +88,11 @@ def remove(db, ident):
     with db:
         db.execute("DELETE FROM events WHERE id IN (SELECT event FROM feed_events WHERE feed=?)", (ident,))
         db.execute("DELETE FROM feed_events WHERE feed=?", (ident,))
+        feed = db.execute("SELECT name FROM feeds WHERE id=?", (ident,)).fetchone()
         db.execute("DELETE FROM feeds WHERE id=?", (ident,))
+        if feed:
+            db.execute("DELETE FROM calendars WHERE name=? AND NOT EXISTS (SELECT 1 FROM events WHERE calendar=?)",
+                       (feed["name"], feed["name"]))
 
 
 def scheduled():

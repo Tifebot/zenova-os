@@ -10,8 +10,18 @@
     "desktop": "zenova-control-center.desktop"
   },
   {
+    "name": "Zenova Store",
+    "pkg": "zenova-app-store",
+    "category": "Built-in",
+    "subtitle": "Browse apps and updates",
+    "icon": "system-software-install-symbolic",
+    "color": "zs-blue",
+    "exec": "zenova-store",
+    "desktop": "org.zenova.Store.desktop"
+  },
+  {
     "name": "Zenova Backup",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-backup",
     "category": "Built-in",
     "subtitle": "Backup and recovery",
     "icon": "application-x-executable-symbolic",
@@ -21,7 +31,7 @@
   },
   {
     "name": "Zenova Calendar",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-calendar",
     "category": "Built-in",
     "subtitle": "Events and reminders",
     "icon": "application-x-executable-symbolic",
@@ -31,7 +41,7 @@
   },
   {
     "name": "Zenova Connect",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-connect",
     "category": "Built-in",
     "subtitle": "Connect devices",
     "icon": "application-x-executable-symbolic",
@@ -41,7 +51,7 @@
   },
   {
     "name": "Zenova Browser",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-browser",
     "category": "Built-in",
     "subtitle": "Web browser",
     "icon": "application-x-executable-symbolic",
@@ -51,7 +61,7 @@
   },
   {
     "name": "Zenova Photos",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-photos",
     "category": "Built-in",
     "subtitle": "Photo library",
     "icon": "application-x-executable-symbolic",
@@ -61,7 +71,7 @@
   },
   {
     "name": "Zenova Files",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-files",
     "category": "Built-in",
     "subtitle": "Browse files and devices",
     "icon": "application-x-executable-symbolic",
@@ -71,7 +81,7 @@
   },
   {
     "name": "Zenova Music",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-music",
     "category": "Built-in",
     "subtitle": "Local music player",
     "icon": "audio-x-generic-symbolic",
@@ -81,7 +91,7 @@
   },
   {
     "name": "Zenova Notes",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-notes",
     "category": "Built-in",
     "subtitle": "Notes and checklists",
     "icon": "accessories-text-editor-symbolic",
@@ -91,7 +101,7 @@
   },
   {
     "name": "Zenova Code",
-    "pkg": "zenova-system",
+    "pkg": "zenova-app-code",
     "category": "Built-in",
     "subtitle": "Developer workspace",
     "icon": "utilities-terminal-symbolic",
