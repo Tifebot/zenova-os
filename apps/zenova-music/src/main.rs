@@ -204,187 +204,97 @@ impl App {
 
     fn build_sidebar(self: &Rc<Self>) {
         while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
-        self.sidebar.append(&ui::identity("Zenova Music", "music-logo"));
+        let search = gtk::SearchEntry::builder().placeholder_text("Search").build();
+        search.set_text(&self.state.borrow().query);
+        let app = self.clone();
+        search.connect_search_changed(move |e| {
+            app.state.borrow_mut().query = e.text().to_string();
+            app.render();
+        });
+        self.sidebar.append(&search);
         let view = self.state.borrow().view.clone();
-        for (label, icon) in [
-            ("Home", "go-home-symbolic"), ("Explore", "compass-symbolic"),
-            ("Rooms", "audio-input-microphone-symbolic"), ("Search", "system-search-symbolic"),
-            ("Library", "library-music-symbolic"), ("Now Playing", "media-playback-start-symbolic"),
-            ("Profile", "avatar-default-symbolic"), ("Settings", "emblem-system-symbolic"),
+        for (section, items) in [
+            ("Zenova Music", [("Listen Now", "media-playback-start-symbolic"), ("Browse", "view-grid-symbolic")]),
+            ("Library", [("Recently Added", "document-open-recent-symbolic"), ("Albums", "media-optical-symbolic")]),
         ] {
-            let btn = ui::nav_button(label, icon, view == label);
-            let app = self.clone();
-            btn.connect_clicked(move |_| {
-                let mut st = app.state.borrow_mut();
-                st.view = label.to_string();
-                st.query.clear();
-                drop(st);
-                app.build_sidebar();
-                app.render();
-            });
-            self.sidebar.append(&btn);
+            self.sidebar.append(&gtk::Label::builder().label(section).xalign(0.0).margin_top(10).css_classes(["zu-muted"]).build());
+            for (label, icon) in items {
+                let btn = ui::nav_button(label, icon, view == label);
+                let app = self.clone();
+                btn.connect_clicked(move |_| {
+                    app.state.borrow_mut().view = label.to_string();
+                    app.build_sidebar();
+                    app.render();
+                });
+                self.sidebar.append(&btn);
+            }
         }
-        self.sidebar.append(&gtk::Box::new(gtk::Orientation::Vertical, 0));
     }
 
     fn render(self: &Rc<Self>) {
         while let Some(c) = self.content.first_child() { self.content.remove(&c); }
-        let (view, query, tracks, current) = {
+        let (view, mut tracks) = {
             let st = self.state.borrow();
             let q = st.query.to_lowercase();
-            let tracks = st.tracks.iter().filter(|t| q.is_empty() ||
-                format!("{} {} {}", t.title, t.artist, t.album).to_lowercase().contains(&q))
-                .cloned().collect::<Vec<_>>();
-            (st.view.clone(), st.query.clone(), tracks, st.queue.get(st.index).cloned())
+            let tracks: Vec<Track> = st.tracks.iter().filter(|t| q.is_empty() ||
+                format!("{} {} {}", t.title, t.artist, t.album).to_lowercase().contains(&q)).cloned().collect();
+            (st.view.clone(), tracks)
         };
-        if view == "Search" {
-            self.content.append(&ui::heading("Search"));
-            let search = gtk::SearchEntry::builder().placeholder_text("Search tracks, artists and albums").build();
-            search.set_text(&query);
-            let app = self.clone();
-            search.connect_activate(move |e| {
-                app.state.borrow_mut().query = e.text().to_string();
-                app.render();
-            });
-            self.content.append(&search);
-        } else if view == "Profile" {
-            self.content.append(&ui::heading("Profile"));
-            let card = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-            card.add_css_class("zu-card");
-            card.append(&ui::picture("avatar", 56));
-            card.append(&gtk::Label::new(Some(&format!("{} · Local listener", glib::real_name().to_string_lossy()))));
-            self.content.append(&card);
-            return;
-        } else if view == "Settings" {
-            self.content.append(&ui::heading("Music Settings"));
-            let card = gtk::Box::new(gtk::Orientation::Vertical, 10);
-            card.add_css_class("zu-card");
-            card.append(&gtk::Label::builder().label("Playback volume").xalign(0.0).build());
-            let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
-            scale.set_value(self.volume.value());
-            let volume = self.volume.clone();
-            scale.connect_value_changed(move |s| volume.set_value(s.value()));
-            card.append(&scale);
-            card.append(&gtk::Label::builder().label("Library folder: ~/Music").xalign(0.0).build());
-            self.content.append(&card);
-            return;
-        } else if view == "Rooms" {
-            self.content.append(&ui::heading("Listening Rooms"));
-            let card = gtk::Label::builder().label("Listening rooms require a connected room service. Local playback is available in Library.").wrap(true).xalign(0.0).build();
-            card.add_css_class("zu-card");
-            self.content.append(&card);
-            return;
-        } else if view == "Now Playing" {
-            let layout = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-            let card = gtk::Box::new(gtk::Orientation::Vertical, 12);
-            card.add_css_class("zu-hero");
-            let art = ui::picture("midnight", 260);
-            art.set_halign(gtk::Align::Center);
-            card.append(&art);
-            let title = current.as_ref().map(|t| t.title.as_str()).unwrap_or("Not Playing");
-            let artist = current.as_ref().map(|t| t.artist.as_str()).unwrap_or("Choose a track in Library");
-            card.append(&gtk::Label::builder().label(title).xalign(0.0).css_classes(["zu-heading"]).build());
-            card.append(&gtk::Label::builder().label(artist).xalign(0.0).css_classes(["zu-muted"]).build());
-            layout.append(&card);
-            let side = gtk::Box::new(gtk::Orientation::Vertical, 12);
-            side.set_hexpand(true);
-            side.append(&ui::heading("Lyrics & Up Next"));
-            let lyrics = current.as_ref().and_then(|t| fs::read_to_string(t.path.with_extension("lrc")).ok());
-            let lyric_card = gtk::Box::new(gtk::Orientation::Vertical, 10);
-            lyric_card.add_css_class("zu-card");
-            if let Some(text) = lyrics {
-                let label = gtk::Label::builder().label(text).xalign(0.0).wrap(true).selectable(true).build();
-                lyric_card.append(&label);
-            } else {
-                lyric_card.append(&gtk::Label::builder().label("No local lyrics file found.").xalign(0.0).css_classes(["zu-muted"]).build());
-            }
-            side.append(&lyric_card);
-            side.append(&ui::heading("Up Next"));
-            let queue = self.state.borrow().queue.clone();
-            for (i, t) in queue.iter().enumerate() {
-                let btn = gtk::Button::builder().label(format!("{} · {}", t.title, t.artist)).has_frame(false).build();
-                let app = self.clone();
-                btn.connect_clicked(move |_| app.play_index(i));
-                side.append(&btn);
-            }
-            layout.append(&side);
-            self.content.append(&layout);
-            return;
-        } else if view == "Home" || view == "Explore" {
-            let hero = gtk::Box::new(gtk::Orientation::Horizontal, 24);
-            hero.add_css_class("zu-hero");
-            let copy = gtk::Box::new(gtk::Orientation::Vertical, 12);
-            copy.set_hexpand(true);
-            copy.set_valign(gtk::Align::Center);
-            copy.append(&gtk::Label::builder().label("SPATIAL AUDIO  •  ZENOVA MUSIC").xalign(0.0).css_classes(["zu-kicker"]).build());
-            copy.append(&gtk::Label::builder().label(if view == "Home" { "Midnight Echoes" } else { "Explore Music" }).xalign(0.0).css_classes(["zu-display"]).build());
-            copy.append(&gtk::Label::builder().label("Discover your local music library and pick up where you left off.").xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
-            let play = gtk::Button::builder().label(if tracks.is_empty() { "Scan Library" } else { "Play Music" }).css_classes(["zu-primary"]).halign(gtk::Align::Start).build();
-            let app = self.clone();
-            play.connect_clicked(move |_| {
-                if app.state.borrow().tracks.is_empty() {
-                    let tracks = scan_music();
-                    let mut st = app.state.borrow_mut();
-                    st.queue = tracks.clone(); st.tracks = tracks;
-                    drop(st);
-                    app.render();
-                } else {
-                    let queue = app.state.borrow().tracks.clone();
-                    app.state.borrow_mut().queue = queue;
-                    app.play_index(0);
-                }
-            });
-            copy.append(&play);
-            hero.append(&copy);
-            hero.append(&ui::picture("midnight", 220));
-            self.content.append(&hero);
-            self.content.append(&ui::heading(if view == "Home" { "Jump Back In" } else { "Albums" }));
-            let grid = gtk::Grid::builder().column_spacing(16).row_spacing(16).column_homogeneous(true).build();
-            let art = [("Midnight Echoes", "Kaelen Vance", "midnight"), ("Velvet Horizon", "Soren Lindqvist", "velvet"),
-                       ("Kinetic Pulse", "Nadia Rostova", "kinetic"), ("Solstice Drift", "Astrid Halvorsen", "solstice")];
-            for (i, (title, artist, image)) in art.iter().enumerate() {
-                let card = gtk::Box::new(gtk::Orientation::Vertical, 5);
-                card.add_css_class("zu-card");
-                card.append(&ui::picture(image, 140));
-                card.append(&gtk::Label::builder().label(*title).xalign(0.0).css_classes(["zm-card-title"]).build());
-                card.append(&gtk::Label::builder().label(*artist).xalign(0.0).css_classes(["zu-muted"]).build());
-                let btn = gtk::Button::builder().child(&card).has_frame(false).build();
-                let app = self.clone();
-                let title = title.to_string();
-                btn.connect_clicked(move |_| {
-                    let mut st = app.state.borrow_mut();
-                    st.view = "Search".into(); st.query = title.clone();
-                    drop(st); app.build_sidebar(); app.render();
-                });
-                grid.attach(&btn, i as i32, 0, 1, 1);
-            }
-            self.content.append(&grid);
-            if view == "Home" {
-                self.content.append(&ui::heading("Live Listening Rooms"));
-                let room = gtk::Button::builder().label("Listening Rooms  →").css_classes(["zu-secondary"]).halign(gtk::Align::Start).build();
-                let app = self.clone();
-                room.connect_clicked(move |_| {
-                    app.state.borrow_mut().view = "Rooms".into();
-                    app.build_sidebar(); app.render();
-                });
-                self.content.append(&room);
-            }
-        } else {
-            self.content.append(&ui::heading("Library"));
+        self.content.append(&ui::heading(&view));
+        if view == "Recently Added" {
+            tracks.sort_by_key(|t| std::cmp::Reverse(fs::metadata(&t.path).and_then(|m| m.modified()).ok()));
         }
         if tracks.is_empty() {
-            if view == "Library" || view == "Search" {
-                let msg = if query.is_empty() { "No local tracks yet. Add audio files to ~/Music." } else { "No matching local tracks." };
-                self.content.append(&gtk::Label::builder().label(msg).xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
-            }
+            self.content.append(&gtk::Label::builder().label("No music found. Add audio files to your Music folder.")
+                .xalign(0.0).wrap(true).css_classes(["zu-muted"]).build());
+            let rescan = gtk::Button::builder().label("Scan again").css_classes(["zu-secondary"]).halign(gtk::Align::Start).build();
+            let app = self.clone();
+            rescan.connect_clicked(move |_| {
+                let found = scan_music();
+                {
+                    let mut st = app.state.borrow_mut();
+                    st.queue = found.clone();
+                    st.tracks = found;
+                }
+                app.render();
+            });
+            self.content.append(&rescan);
             return;
         }
-        self.content.append(&ui::heading("Local Tracks"));
+        if view != "Recently Added" {
+            let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(14)
+                .row_spacing(14).min_children_per_line(3).max_children_per_line(5).homogeneous(true).build();
+            let mut seen = std::collections::HashSet::new();
+            let limit = if view == "Listen Now" { 3 } else { usize::MAX };
+            for t in tracks.iter().filter(|t| seen.insert(t.album.clone())).take(limit) {
+                let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
+                let art = gtk::Image::from_icon_name("media-optical-symbolic");
+                art.set_pixel_size(56);
+                art.set_size_request(150, 150);
+                art.add_css_class("zm-art");
+                card.append(&art);
+                card.append(&gtk::Label::builder().label(&t.album).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(18).css_classes(["zm-card-title"]).build());
+                card.append(&gtk::Label::builder().label(&t.artist).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(18).css_classes(["zu-muted"]).build());
+                let btn = gtk::Button::builder().child(&card).has_frame(false).build();
+                let app = self.clone();
+                let queue: Vec<Track> = tracks.iter().filter(|x| x.album == t.album).cloned().collect();
+                btn.connect_clicked(move |_| {
+                    app.state.borrow_mut().queue = queue.clone();
+                    app.play_index(0);
+                });
+                grid.insert(&btn, -1);
+            }
+            self.content.append(&grid);
+        }
+        if view == "Albums" {
+            return;
+        }
         for (i, t) in tracks.iter().enumerate() {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            row.add_css_class("zu-card");
-            row.append(&gtk::Label::new(Some(&t.title)));
-            row.append(&gtk::Label::builder().label(&t.artist).hexpand(true).xalign(1.0).css_classes(["zu-muted"]).build());
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+            row.add_css_class("zm-row");
+            row.append(&gtk::Label::builder().label((i + 1).to_string()).width_chars(3).css_classes(["zu-muted"]).build());
+            row.append(&gtk::Label::builder().label(&t.title).css_classes(["zm-card-title"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
+            row.append(&gtk::Label::builder().label(&t.artist).xalign(0.0).hexpand(true).css_classes(["zu-muted"]).build());
             let btn = gtk::Button::builder().child(&row).has_frame(false).build();
             let app = self.clone();
             let queue = tracks.clone();
@@ -399,9 +309,10 @@ impl App {
 
 const CSS: &str = r#"
 
-.zm-sidebar { background: #101319; }
+.zm-art { background: #e5e5ea; border-radius: 10px; color: #6e6e73; }
+.zm-row { padding: 4px 0; border-bottom: 1px solid #d8d8dc; }
 .zm-content { padding: 24px; }
-.zm-card-title { font-size: 15px; font-weight: 600; }
+.zm-card-title { font-size: 13px; font-weight: 600; }
 .zm-play { background: #3b6fe8; color: white; border-radius: 99px; min-width: 36px; min-height: 36px; }
 .zm-now-card { min-width: 220px; }
 .zm-playerbar { padding: 10px 20px; }
@@ -460,28 +371,31 @@ fn build(application: &gtk::Application) {
     playerbar.append(&gtk::Image::from_icon_name("audio-volume-high-symbolic"));
     playerbar.append(&volume);
 
-    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).css_classes(["zm-sidebar"]).width_request(240).build();
+    let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).css_classes(["zm-sidebar"]).width_request(180).build();
     let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).css_classes(["zm-content"]).build();
     let main = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true).build();
     main.append(&gtk::ScrolledWindow::builder().child(&content).vexpand(true).build());
     playerbar.add_css_class("zu-player");
 
     let split = gtk::Paned::builder().start_child(&sidebar).end_child(&main).position(240).shrink_start_child(false).build();
-    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.append(&split);
-    root.append(&playerbar);
-    let header = ui::header("MUSIC");
-    let window = gtk::ApplicationWindow::builder()
+        let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Music")
         .default_width(1020)
         .default_height(650)
         .css_classes(["zm-win"])
-        .child(&root)
+        .child(&split)
         .build();
-    window.set_titlebar(Some(&header));
+    // Window buttons live in the sidebar; the player sits above the library, as in the design.
+    let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    side.add_css_class("zu-sidebar");
+    side.append(&ui::merged_titlebar(&window));
+    split.set_start_child(None::<&gtk::Widget>);
+    side.append(&sidebar);
+    split.set_start_child(Some(&side));
+    split.set_position(210);
+    main.prepend(&playerbar);
 
-    sidebar.add_css_class("zu-sidebar");
     ui::install_css(&window, CSS);
 
     let app = Rc::new(App {
@@ -489,7 +403,7 @@ fn build(application: &gtk::Application) {
             queue: tracks.clone(),
             tracks,
             index: 0,
-            view: "Home".to_string(),
+            view: "Listen Now".to_string(),
             query: String::new(),
             playing: false,
             mpv: None,
