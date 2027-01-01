@@ -1,4 +1,6 @@
 //! Zenova Files: Finder-style file manager in Rust + GTK 4.
+#[path = "../../zenova-ui/frame.rs"]
+mod frame;
 use gtk::{gdk, gio, glib, pango, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -805,11 +807,7 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
     main.append(&progress);
     main.append(&statusbar);
 
-    let header = gtk::HeaderBar::builder()
-        .decoration_layout("close,minimize,maximize:")
-        .title_widget(&gtk::Label::new(Some("Files")))
-        .build();
-    let side = gtk::ScrolledWindow::builder()
+        let side = gtk::ScrolledWindow::builder()
         .child(&places)
         .hscrollbar_policy(gtk::PolicyType::Never)
         .width_request(210)
@@ -829,7 +827,13 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
         .css_classes(["zf-win"])
         .child(&split)
         .build();
-    window.set_titlebar(Some(&header));
+    let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    column.add_css_class("zf-sidebar");
+    column.append(&frame::merged_titlebar(&window));
+    split.set_start_child(None::<&gtk::Widget>);
+    side.set_vexpand(true);
+    column.append(&side);
+    split.set_start_child(Some(&column));
 
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);

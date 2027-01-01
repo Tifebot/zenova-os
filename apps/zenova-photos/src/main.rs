@@ -1,4 +1,6 @@
 //! Zenova Photos: local photo library with Years/Months/All Photos, Favorites, and Albums.
+#[path = "../../zenova-ui/frame.rs"]
+mod frame;
 use gtk::{gdk, gio, glib, pango, prelude::*};
 use std::{
     cell::RefCell,
@@ -403,8 +405,7 @@ fn build(application: &gtk::Application) {
     main.append(&gtk::ScrolledWindow::builder().child(&content).vexpand(true).build());
 
     let split = gtk::Paned::builder().start_child(&sidebar).end_child(&main).position(200).shrink_start_child(false).build();
-    let header = gtk::HeaderBar::builder().decoration_layout("close,minimize,maximize:").title_widget(&gtk::Label::new(Some("Photos"))).build();
-    let window = gtk::ApplicationWindow::builder()
+        let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Photos")
         .default_width(1020)
@@ -412,7 +413,12 @@ fn build(application: &gtk::Application) {
         .css_classes(["zp-win"])
         .child(&split)
         .build();
-    window.set_titlebar(Some(&header));
+    let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    column.add_css_class("zp-sidebar");
+    column.append(&frame::merged_titlebar(&window));
+    split.set_start_child(None::<&gtk::Widget>);
+    column.append(&sidebar);
+    split.set_start_child(Some(&column));
 
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);

@@ -179,22 +179,24 @@ fn apply_highlight(buf: &gtk::TextBuffer) {
 impl App {
     fn build_sidebar(self: &Rc<Self>) {
         while let Some(c) = self.sidebar.first_child() { self.sidebar.remove(&c); }
-        self.sidebar.append(&ui::identity("Zenova Code", "code-logo"));
         let view = self.state.borrow().view.clone();
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         for (label, icon) in [
             ("Explorer", "folder-symbolic"), ("Search", "system-search-symbolic"),
             ("Source Control", "system-software-install-symbolic"), ("Run & Debug", "applications-development-symbolic"),
             ("Terminal", "utilities-terminal-symbolic"), ("Extensions", "application-x-addon-symbolic"),
         ] {
-            let btn = ui::nav_button(label, icon, view == label);
+            let btn = gtk::ToggleButton::builder().icon_name(icon).active(view == label).has_frame(false)
+                .tooltip_text(label).css_classes(["zc-tool"]).build();
             let app = self.clone();
             btn.connect_clicked(move |_| {
                 app.state.borrow_mut().view = label.into();
                 app.build_sidebar();
                 app.render_tool_view();
             });
-            self.sidebar.append(&btn);
+            row.append(&btn);
         }
+        self.sidebar.append(&row);
     }
 
     fn render_tool_view(self: &Rc<Self>) {
@@ -414,6 +416,10 @@ const CSS: &str = r#"
 .zc-editor, .zc-editor text, .zc-gutter, .zc-term, .zc-term text, .zc-term-entry { background: #101319; color: #e2e4ed; font-family: monospace; font-size: 13px; padding: 12px; }
 .zc-panel { background: #1e2128; border-top: 1px solid #474c58; }
 
+.zc-tree-btn { background: transparent; background-image: none; border: none; box-shadow: none; padding: 2px 6px; min-height: 22px; }
+.zc-tree-btn:hover { background: #34343a; }
+.zc-explorer { background: #242427; border-right: 1px solid #38383d; padding: 8px 6px; }
+.zc-tool { min-width: 28px; min-height: 28px; padding: 0; }
 "#;
 
 fn build(application: &gtk::Application, start: Option<PathBuf>) {
@@ -439,18 +445,13 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     let lsp_label = gtk::Label::builder().label(lsp_text).xalign(0.0).css_classes(["zc-lsp"]).build();
     let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 4);
     sidebar.add_css_class("zu-sidebar");
-    sidebar.set_size_request(240, -1);
-    let tools = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    tools.add_css_class("zu-card");
-    tools.set_size_request(240, -1);
-    tools.set_margin_top(24);
-    tools.set_margin_bottom(24);
-    tools.set_margin_start(24);
-    tools.set_margin_end(8);
-    tools.set_valign(gtk::Align::Start);
+    sidebar.set_size_request(220, -1);
+    let tools = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    tools.add_css_class("zc-explorer");
+    tools.append(&sidebar);
     tools.append(&gtk::ScrolledWindow::builder().child(&tree_box).vexpand(true).build());
-    let workspace = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    workspace.append(&tools);
+    tools.append(&lsp_label);
+    let workspace = gtk::Box::new(gtk::Orientation::Horizontal, 0);
 
     let tabs_bar = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).css_classes(["zc-tabs"]).build();
     let gutter = gtk::Label::builder().label("1").xalign(1.0).yalign(0.0).css_classes(["zc-gutter"]).build();
@@ -474,11 +475,8 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     center.append(&gtk::ScrolledWindow::builder().child(&edit_row).vexpand(true).build());
     center.append(&panel_box);
 
-    center.set_margin_top(24);
-    center.set_margin_end(24);
-    center.set_margin_bottom(24);
     workspace.append(&center);
-    let split = gtk::Paned::builder().start_child(&sidebar).end_child(&workspace).position(240).shrink_start_child(false).vexpand(true).build();
+    let split = gtk::Paned::builder().start_child(&tools).end_child(&workspace).position(230).shrink_start_child(false).vexpand(true).build();
     let status_left = gtk::Label::builder().label("  no git").xalign(0.0).hexpand(true).build();
     let status_pos = gtk::Label::builder().label("Ln 1, Col 1").build();
     let status_lang = gtk::Label::builder().label("Plain Text").css_classes(["zc-blue"]).build();
@@ -493,7 +491,6 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     root_box.append(&split);
     root_box.append(&status);
 
-    let header = ui::header("CODE IDE");
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Code")
@@ -502,7 +499,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
         .css_classes(["zc-win"])
         .child(&root_box)
         .build();
-    window.set_titlebar(Some(&header));
+    topbar.prepend(&ui::merged_titlebar(&window));
 
     window.add_css_class("zu-always-dark");
 

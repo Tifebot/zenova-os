@@ -1,4 +1,6 @@
 //! Zenova Connect: local Wi-Fi (TCP LAN) and Bluetooth device companion.
+#[path = "../../zenova-ui/frame.rs"]
+mod frame;
 use gtk::{gdk, gio, glib, pango, prelude::*};
 use std::{
     cell::RefCell,
@@ -399,8 +401,7 @@ fn build(application: &gtk::Application) {
     content.append(&notif_box);
 
     let split = gtk::Paned::builder().start_child(&sidebar).end_child(&gtk::ScrolledWindow::builder().child(&content).build()).position(230).shrink_start_child(false).build();
-    let header = gtk::HeaderBar::builder().decoration_layout("close,minimize,maximize:").title_widget(&gtk::Label::new(Some("Zenova Connect"))).build();
-    let window = gtk::ApplicationWindow::builder()
+        let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Connect")
         .default_width(1020)
@@ -408,7 +409,7 @@ fn build(application: &gtk::Application) {
         .css_classes(["zcn-win"])
         .child(&split)
         .build();
-    window.set_titlebar(Some(&header));
+    sidebar.prepend(&frame::merged_titlebar(&window));
 
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);

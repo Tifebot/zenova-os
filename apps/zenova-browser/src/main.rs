@@ -1,4 +1,6 @@
 //! Zenova Browser: native GTK 4 + WebKitGTK 6 browser with Start Page and pill tabs.
+#[path = "../../zenova-ui/frame.rs"]
+mod frame;
 use gtk::{gdk, gio, glib, pango, prelude::*};
 use std::{cell::RefCell, rc::Rc};
 use webkit6::prelude::*;
@@ -255,8 +257,7 @@ fn build(application: &gtk::Application, initial_url: Option<String>) {
     root.append(&tab_bar);
     root.append(&stack);
 
-    let header = gtk::HeaderBar::builder().decoration_layout("close,minimize,maximize:").title_widget(&gtk::Label::new(Some("Zenova Browser"))).build();
-    let window = gtk::ApplicationWindow::builder()
+        let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("Zenova Browser")
         .default_width(1080)
@@ -264,7 +265,7 @@ fn build(application: &gtk::Application, initial_url: Option<String>) {
         .css_classes(["zb-win"])
         .child(&root)
         .build();
-    window.set_titlebar(Some(&header));
+    toolbar.prepend(&frame::merged_titlebar(&window));
 
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
