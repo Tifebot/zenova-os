@@ -220,6 +220,33 @@ GROUP_CSS = b"""
 
 
 # macOS System Settings proportions and neutral colours; follows the system light/dark setting.
+FINAL_CSS = b"""
+/* Final System Settings polish: bright white content, quiet sidebar and coloured app-style icons. */
+.zenova-light .content, .zenova-light stack, .zenova-light stack viewport,
+.zenova-light stack scrolledwindow { background: #ffffff; color: #1d1d1f; }
+.zenova-light .navigation { background: #f1f1f3; border-right: 1px solid #dedee2; }
+.zenova-light .topbar { background: #ffffff; border-bottom: 1px solid #ededf0; }
+.zenova-light .zs-group, .zenova-light .group-card, .zenova-light .settings-group {
+  background: #ffffff; border: 1px solid #e5e5e9; border-radius: 10px; }
+.zenova-light .content .group-row, .zenova-light .content .group-row-last,
+.zenova-light .content .settings-row { background: transparent; border-color: #ededf0; }
+.zenova-light .content .row-key, .zenova-light .content .hero-title,
+.zenova-light .content .metric, .zenova-light .content .page-title { color: #1d1d1f; }
+.zenova-light .content .row-val, .zenova-light .content .muted,
+.zenova-light .content .page-subtitle { color: #6e6e73; }
+.navigation .nav-badge { min-width: 21px; min-height: 21px; border-radius: 6px; }
+.navigation .nav-badge image { color: #ffffff; }
+.c-green { background: #248a45; } .c-purple { background: #7652b8; }
+.zenova-light .navigation .nav-section { color: #77777d; }
+.zenova-light .navigation .nav-button { color: #303036; font-weight: 500; }
+.zenova-light .navigation .nav-button:checked { background: #2878dc; color: #ffffff; }
+.zenova-light .navigation .nav-button:hover:not(:checked) { background: #e4e4e8; }
+.zenova-light .navigation entry, .zenova-light .navigation searchentry {
+  background: #e7e7eb; color: #1d1d1f; border: 1px solid #dcdce1; }
+.zenova-light .account-card { color: #24242a; }
+.zenova-light .account-subtitle { color: #74747a; }
+"""
+
 MAC_CSS = b"""
 window, .content, .navigation, .topbar, stack, stack viewport, stack scrolledwindow { font-size: 13px; }
 .content, .topbar, stack, stack viewport { background: #1e1e1e; color: #e8e8e8; border: none; box-shadow: none; }
@@ -299,7 +326,7 @@ class ControlCenter(Gtk.Application):
             return
         display = Gdk.Display.get_default()
         provider = Gtk.CssProvider()
-        provider.load_from_data(CSS + DESIGN_CSS + GROUP_CSS + MAC_CSS)
+        provider.load_from_data(CSS + DESIGN_CSS + GROUP_CSS + MAC_CSS + FINAL_CSS)
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -454,10 +481,17 @@ class ControlCenter(Gtk.Application):
             badge.add_css_class("nav-badge")
             badge.set_hexpand(False)
             badge.set_halign(Gtk.Align.CENTER)
-            badge.add_css_class({"general": "c-grey", "appearance": "c-indigo", "sound": "c-red", "notifications": "c-red",
-                                 "focus": "c-indigo", "software-update": "c-orange", "keyboard": "c-grey",
-                                 "mouse": "c-grey", "trackpad": "c-grey", "users-groups": "c-teal",
-                                 "about": "c-grey", "printers-scanners": "c-grey"}.get(name, "c-blue"))
+            badge.add_css_class({
+                "wifi": "c-blue", "bluetooth": "c-indigo", "network": "c-teal", "battery": "c-green",
+                "general": "c-grey", "date-time": "c-blue", "accessibility": "c-blue",
+                "appearance": "c-purple", "desktop-dock": "c-indigo", "displays": "c-blue",
+                "screen-saver": "c-teal", "spotlight": "c-blue", "wallpaper": "c-purple",
+                "notifications": "c-red", "sound": "c-red", "focus": "c-indigo",
+                "lock-screen": "c-grey", "privacy-security": "c-red", "touch-id-password": "c-orange",
+                "users-groups": "c-teal", "keyboard": "c-grey", "mouse": "c-grey",
+                "trackpad": "c-grey", "printers-scanners": "c-grey", "software-update": "c-orange",
+                "about": "c-grey",
+            }.get(name, "c-blue"))
 
             badge.set_valign(Gtk.Align.CENTER)
             icon = Gtk.Image.new_from_icon_name(icon_name)
