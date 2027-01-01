@@ -159,6 +159,24 @@ def available_updates(installed_versions):
     return result, error, releases
 
 
+def download_update(update, directory):
+    """Download only the exact reviewed update into a user-selected folder."""
+    destination = Path(directory)
+    destination.mkdir(parents=True, exist_ok=True)
+    if update.get("kind") == "zenova-app":
+        return zenova_updates.download_app(update, str(destination))
+    from package_routes import pinned_specs
+    members = update.get("members", [update])
+    specs = pinned_specs(members)
+    result = subprocess.run(
+        ["apt-get", "download", f"--dest-dir={destination}", *specs],
+        capture_output=True, text=True, timeout=1800, check=False,
+    )
+    if result.returncode:
+        raise RuntimeError((result.stderr or result.stdout)[-3000:] or "Package download failed.")
+    return str(destination)
+
+
 def install_update(update):
     if update["kind"] == "zenova-app":
         return zenova_updates.install_app(update)
