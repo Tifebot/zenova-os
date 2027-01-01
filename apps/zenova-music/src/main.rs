@@ -1,5 +1,5 @@
 //! Zenova Music: local music player backed by mpv IPC and PipeWire.
-use gtk::{glib, prelude::*};
+use gtk::{gio, glib, prelude::*};
 #[path = "../../zenova-ui/ui.rs"]
 mod ui;
 use std::{
@@ -321,8 +321,14 @@ const CSS: &str = r#"
 
 "#;
 
-fn build(application: &gtk::Application) {
-    let tracks = scan_music();
+fn build(application: &gtk::Application, start: Option<PathBuf>) {
+    let mut tracks = scan_music();
+    let play_file = start.filter(|p| p.is_file() && is_audio(p));
+    if let Some(path) = &play_file {
+        tracks.retain(|t| t.path != *path);
+        let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        tracks.insert(0, Track { path: path.clone(), title, artist: "Unknown Artist".into(), album: "Local file".into() });
+    }
     let sock = PathBuf::from(format!("/tmp/zenova-music-{}.sock", std::process::id()));
 
     let prev_btn = gtk::Button::builder().icon_name("media-skip-backward-symbolic").has_frame(false).build();
@@ -477,10 +483,13 @@ fn build(application: &gtk::Application) {
     app.build_sidebar();
     app.render();
     window.present();
+    if play_file.is_some() { app.play_index(0); }
 }
 
 fn main() -> glib::ExitCode {
-    let app = gtk::Application::builder().application_id("org.zenova.Music").build();
-    app.connect_activate(build);
+    let app = gtk::Application::builder().application_id("org.zenova.Music")
+        .flags(gio::ApplicationFlags::HANDLES_OPEN).build();
+    app.connect_activate(|a| build(a, None));
+    app.connect_open(|a, files, _| build(a, files.first().and_then(|f| f.path())));
     app.run()
 }

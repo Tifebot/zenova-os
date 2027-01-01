@@ -209,6 +209,10 @@ class ZenovaUpdater(Gtk.Application):
         self.check_button = Gtk.Button(label="Check for updates")
         self.check_button.connect("clicked", self.check_updates)
         controls.append(self.check_button)
+        self.refresh_button = Gtk.Button(label="Refresh Debian lists")
+        self.refresh_button.set_tooltip_text("Refresh system package lists (requires administrator authorization)")
+        self.refresh_button.connect("clicked", self.refresh_lists)
+        controls.append(self.refresh_button)
         self.select_all_button = Gtk.Button(label="Select all")
         self.select_all_button.connect("clicked", lambda *_: self.set_all_selected(True))
         controls.append(self.select_all_button)
@@ -266,6 +270,7 @@ class ZenovaUpdater(Gtk.Application):
     def set_busy(self, busy):
         self.busy = busy
         self.check_button.set_sensitive(not busy)
+        self.refresh_button.set_sensitive(not busy)
         self.install_button.set_sensitive(not busy and any(
             button.get_active() for button in self.check_buttons.values()
         ))
@@ -277,10 +282,26 @@ class ZenovaUpdater(Gtk.Application):
         threading.Thread(target=fn, daemon=True).start()
 
     def check_updates(self, *_):
-        self.status.set_text("Checking for updates…")
+        self.status.set_text("Checking Zenova and cached Debian package lists…")
         self.progress.set_visible(False)
         self.technical_button.set_visible(False)
         self.run_worker(self._check_worker)
+
+    def refresh_lists(self, *_):
+        self.status.set_text("Refreshing Debian package lists… Administrator authorization may be required.")
+        self.run_worker(self._refresh_worker)
+
+    def _refresh_worker(self):
+        try:
+            result = subprocess.run(["pkexec", "apt-get", "update"], text=True,
+                                    capture_output=True, timeout=900, check=False)
+            if result.returncode:
+                GLib.idle_add(self.finish_check, [], "Debian list refresh was cancelled or failed.",
+                              (result.stdout + "\n" + result.stderr)[-7000:])
+                return
+            self._check_worker()
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            GLib.idle_add(self.finish_check, [], "Debian list refresh failed.", str(exc))
 
     def show_notes(self, text):
         self.notes.set_text(text)
@@ -295,14 +316,6 @@ class ZenovaUpdater(Gtk.Application):
             # Notes are extra information: never block the update check.
             GLib.idle_add(self.show_notes, "")
         try:
-            refresh = subprocess.run(
-                ["pkexec", "apt-get", "update"], text=True, capture_output=True,
-                timeout=900, check=False,
-            )
-            if refresh.returncode:
-                GLib.idle_add(self.finish_check, [], "Repository refresh failed. No updates were installed.",
-                              (refresh.stdout + "\n" + refresh.stderr)[-7000:])
-                return
             result = subprocess.run(
                 ["apt-get", "-s", "upgrade"], text=True, capture_output=True,
                 timeout=180, check=False,
@@ -338,7 +351,7 @@ class ZenovaUpdater(Gtk.Application):
             total = human_size(sum(item["size"] for item in updates))
             status = f"{len(updates)} update(s) available. Download size: {total or 'unknown'}." if updates else (
                 "Update check incomplete — the Zenova component feed could not be checked." if component_note
-                else "Zenova is up to date."
+                else "No updates found in the Zenova feed or cached Debian lists."
             )
             detail = "\n".join(f'{item["name"]}  {human_size(item["size"])}' for item in updates) if updates else "No software updates are currently available."
             if component_note:

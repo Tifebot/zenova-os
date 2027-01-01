@@ -1,0 +1,210 @@
+[
+  {
+    "name": "Zenova Settings",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "System settings",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "zenova-control-center.desktop"
+  },
+  {
+    "name": "Zenova Backup",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Backup and recovery",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Backup.desktop"
+  },
+  {
+    "name": "Zenova Calendar",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Events and reminders",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Calendar.desktop"
+  },
+  {
+    "name": "Zenova Connect",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Connect devices",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Connect.desktop"
+  },
+  {
+    "name": "Zenova Browser",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Web browser",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Browser.desktop"
+  },
+  {
+    "name": "Zenova Photos",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Photo library",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Photos.desktop"
+  },
+  {
+    "name": "Zenova Files",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Browse files and devices",
+    "icon": "application-x-executable-symbolic",
+    "color": "zs-blue",
+    "exec": "",
+    "desktop": "org.zenova.Files.desktop"
+  },
+  {
+    "name": "Zenova Music",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Local music player",
+    "icon": "audio-x-generic-symbolic",
+    "color": "zs-blue",
+    "exec": "zenova-music",
+    "desktop": "org.zenova.Music.desktop"
+  },
+  {
+    "name": "Zenova Notes",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Notes and checklists",
+    "icon": "accessories-text-editor-symbolic",
+    "color": "zs-blue",
+    "exec": "zenova-notes",
+    "desktop": "org.zenova.Notes.desktop"
+  },
+  {
+    "name": "Zenova Code",
+    "pkg": "zenova-system",
+    "category": "Built-in",
+    "subtitle": "Developer workspace",
+    "icon": "utilities-terminal-symbolic",
+    "color": "zs-blue",
+    "exec": "zenova-code",
+    "desktop": "org.zenova.Code.desktop"
+  },
+  {
+    "name": "Blender",
+    "pkg": "blender",
+    "category": "Create",
+    "subtitle": "3D creation & rendering suite",
+    "icon": "applications-graphics-symbolic",
+    "color": "zs-amber",
+    "exec": "blender"
+  },
+  {
+    "name": "GIMP",
+    "pkg": "gimp",
+    "category": "Create",
+    "subtitle": "Image manipulation & retouching",
+    "icon": "applications-graphics-symbolic",
+    "color": "zs-slate",
+    "exec": "gimp"
+  },
+  {
+    "name": "Inkscape",
+    "pkg": "inkscape",
+    "category": "Create",
+    "subtitle": "Vector illustration studio",
+    "icon": "applications-graphics-symbolic",
+    "color": "zs-indigo",
+    "exec": "inkscape"
+  },
+  {
+    "name": "Kdenlive",
+    "pkg": "kdenlive",
+    "category": "Create",
+    "subtitle": "Multi-track video editing",
+    "icon": "applications-multimedia-symbolic",
+    "color": "zs-blue",
+    "exec": "kdenlive"
+  },
+  {
+    "name": "Audacity",
+    "pkg": "audacity",
+    "category": "Create",
+    "subtitle": "Audio recording & editing",
+    "icon": "audio-x-generic-symbolic",
+    "color": "zs-rose",
+    "exec": "audacity"
+  },
+  {
+    "name": "LibreOffice",
+    "pkg": "libreoffice",
+    "category": "Work",
+    "subtitle": "Documents, sheets & slides",
+    "icon": "x-office-document-symbolic",
+    "color": "zs-blue",
+    "exec": "libreoffice"
+  },
+  {
+    "name": "Thunderbird",
+    "pkg": "thunderbird",
+    "category": "Work",
+    "subtitle": "Email, calendar & contacts",
+    "icon": "mail-unread-symbolic",
+    "color": "zs-indigo",
+    "exec": "thunderbird"
+  },
+  {
+    "name": "Neovim",
+    "pkg": "neovim",
+    "category": "Develop",
+    "subtitle": "Fast extensible code editor",
+    "icon": "utilities-terminal-symbolic",
+    "color": "zs-green",
+    "exec": "nvim"
+  },
+  {
+    "name": "Git",
+    "pkg": "git",
+    "category": "Develop",
+    "subtitle": "Distributed version control",
+    "icon": "utilities-terminal-symbolic",
+    "color": "zs-slate",
+    "exec": "git"
+  },
+  {
+    "name": "Lutris",
+    "pkg": "lutris",
+    "category": "Play",
+    "subtitle": "Open gaming platform for Debian",
+    "icon": "applications-games-symbolic",
+    "color": "zs-green",
+    "exec": "lutris"
+  },
+  {
+    "name": "SuperTuxKart",
+    "pkg": "supertuxkart",
+    "category": "Play",
+    "subtitle": "3D arcade kart racing",
+    "icon": "applications-games-symbolic",
+    "color": "zs-blue",
+    "exec": "supertuxkart"
+  },
+  {
+    "name": "VLC",
+    "pkg": "vlc",
+    "category": "Play",
+    "subtitle": "Universal media player",
+    "icon": "applications-multimedia-symbolic",
+    "color": "zs-amber",
+    "exec": "vlc"
+  }
+]

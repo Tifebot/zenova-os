@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Zenova Backup background tasks
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

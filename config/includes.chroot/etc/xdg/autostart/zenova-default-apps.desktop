@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Default Applications
+Exec=/usr/bin/python3 /usr/lib/zenova/default_apps.py
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications

@@ -74,6 +74,16 @@ export class MenuBar {
         this._clockIndex = this._clockHome.get_children().indexOf(clock);
         this._clockHome.remove_child(clock);
         Main.panel._rightBox.add_child(clock);
+        this._agenda = new PanelMenu.Button(0.0, 'Zenova Calendar', false);
+        this._agendaLabel = new St.Label({text: '', y_align: Clutter.ActorAlign.CENTER});
+        this._agenda.add_child(this._agendaLabel);
+        this._agenda.menu.addAction('Open Calendar', launch('org.zenova.Calendar.desktop'));
+        Main.panel.addToStatusArea('zenova-agenda', this._agenda, 0, 'right');
+        this._updateAgenda();
+        this._agendaTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
+            this._updateAgenda();
+            return GLib.SOURCE_CONTINUE;
+        });
 
         this._toggles = new St.Icon({gicon: Gio.icon_new_for_string(`${this._path}/toggles-symbolic.svg`),
             style_class: 'system-status-icon'});
@@ -86,6 +96,19 @@ export class MenuBar {
         this._wallpaper.connectObject('changed', () => this._tint(), this);
         this._interface.connectObject('changed::color-scheme', () => this._tint(), this);
         this._tint();
+    }
+
+    _updateAgenda() {
+        let title = '';
+        try {
+            const path = GLib.build_filenamev([GLib.get_user_cache_dir(), 'zenova', 'calendar-agenda.json']);
+            const [, bytes] = GLib.file_get_contents(path);
+            const agenda = JSON.parse(new TextDecoder().decode(bytes));
+            if (agenda.date === GLib.DateTime.new_now_local().format('%Y-%m-%d'))
+                title = agenda.title || '';
+        } catch {}
+        this._agendaLabel.text = title.length > 32 ? title.slice(0, 31) + '…' : title;
+        this._agenda.visible = !!title;
     }
 
     // Average brightness (0-255) of the top strip of the wallpaper.
@@ -160,6 +183,8 @@ export class MenuBar {
     }
 
     destroy() {
+        if (this._agendaTimer) GLib.source_remove(this._agendaTimer);
+        this._agenda?.destroy();
         for (const id of this._timers)
             GLib.source_remove(id);
         this._tracker.disconnectObject(this);

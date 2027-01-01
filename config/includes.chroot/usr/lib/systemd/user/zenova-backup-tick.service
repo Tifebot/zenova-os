@@ -1,0 +1,6 @@
+[Unit]
+Description=Zenova Backup background tasks
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/zenova/backup_tick.py

@@ -71,6 +71,16 @@ export default class ZenovaLock extends Extension {
         const width = Main.layoutManager.primaryMonitor.width;
         const clock = dialog._clock;
         clock.set_child_below_sibling(clock._date, clock._time);
+        try {
+            const path = GLib.build_filenamev([GLib.get_user_cache_dir(), 'zenova', 'calendar-agenda.json']);
+            const [, bytes] = GLib.file_get_contents(path);
+            const agenda = JSON.parse(new TextDecoder().decode(bytes));
+            if (agenda.date === GLib.DateTime.new_now_local().format('%Y-%m-%d') && agenda.lock_title) {
+                this._agendaLabel = new St.Label({text: agenda.lock_title.slice(0, 48),
+                    style_class: 'zl-hint', x_align: Clutter.ActorAlign.CENTER});
+                clock.add_child(this._agendaLabel);
+            }
+        } catch {}
         clock.translation_y = -Math.round(height * 0.20);
         dialog._promptBox.translation_y = Math.round(height * 0.24);
         dialog.add_style_class_name('zenova-lock');
@@ -103,7 +113,7 @@ export default class ZenovaLock extends Extension {
         this._adjustmentId = dialog._adjustment.connect('notify::value', () => this._blur());
         this._destroyId = dialog.connect('destroy', () => {
             this._dialog = null;
-            this._switchBtn = this._powerBox = this._hintLabel = null;
+            this._switchBtn = this._powerBox = this._hintLabel = this._agendaLabel = null;
         });
         this._blur();
     }
@@ -128,6 +138,8 @@ export default class ZenovaLock extends Extension {
         this._switchBtn?.destroy();
         this._powerBox?.destroy();
         this._hintLabel?.destroy();
+        this._agendaLabel?.destroy();
+        this._agendaLabel = null;
         this._switchBtn = this._powerBox = this._hintLabel = null;
         dialog._clock.set_child_below_sibling(dialog._clock._time, dialog._clock._date);
         dialog._clock.translation_y = 0;

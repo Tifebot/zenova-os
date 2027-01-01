@@ -423,6 +423,8 @@ const CSS: &str = r#"
 "#;
 
 fn build(application: &gtk::Application, start: Option<PathBuf>) {
+    let initial_file = start.as_ref().filter(|p| p.is_file()).cloned();
+    let start = start.map(|p| if p.is_file() { p.parent().unwrap_or(&p).to_path_buf() } else { p });
     let root = start.unwrap_or_else(|| {
         let p = glib::home_dir().join("Projects");
         if p.is_dir() { p } else { glib::home_dir() }
@@ -597,6 +599,7 @@ fn build(application: &gtk::Application, start: Option<PathBuf>) {
     let _ = &app.lsp_label;
     let _ = &app.state.borrow().panel_tab;
     app.window.present();
+    if let Some(path) = initial_file { app.open_file(path); }
 }
 
 fn main() -> glib::ExitCode {

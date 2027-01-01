@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Zenova Calendar
+Comment=Manage events and reminders
+Exec=zenova-calendar %f
+Icon=org.zenova.Calendar
+Terminal=false
+Type=Application
+Categories=Office;Calendar;
+StartupWMClass=org.zenova.Calendar
+MimeType=text/calendar;

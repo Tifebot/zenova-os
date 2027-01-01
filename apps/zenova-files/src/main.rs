@@ -269,10 +269,23 @@ impl App {
     }
 
     fn paste(self: &Rc<Self>) {
-        let (files, cut) = self.clipboard.borrow().clone();
-        self.transfer(files, self.here(), cut);
-        if cut {
-            self.clipboard.borrow_mut().0.clear();
+        let app = self.clone();
+        if let Some(display) = gdk::Display::default() {
+            display.clipboard().read_text_async(gio::Cancellable::NONE, move |result| {
+                if let Ok(Some(text)) = result {
+                    let mut lines = text.lines();
+                    let mode = lines.next().unwrap_or("");
+                    let files: Vec<_> = lines.filter(|s| s.starts_with("file://"))
+                        .map(gio::File::for_uri).collect();
+                    if (mode == "copy" || mode == "cut") && !files.is_empty() {
+                        app.transfer(files, app.here(), mode == "cut");
+                        return;
+                    }
+                }
+                let (files, cut) = app.clipboard.borrow().clone();
+                app.transfer(files, app.here(), cut);
+                if cut { app.clipboard.borrow_mut().0.clear(); }
+            });
         }
     }
 
@@ -543,7 +556,12 @@ impl App {
 
     fn key(self: &Rc<Self>, key: gdk::Key, ctrl: bool, alt: bool) -> bool {
         let pick = |cut| {
-            let files = self.selected().iter().filter_map(file_of).collect();
+            let files: Vec<gio::File> = self.selected().iter().filter_map(file_of).collect();
+            if let Some(display) = gdk::Display::default() {
+                let mut text = if cut { "cut\n".to_string() } else { "copy\n".to_string() };
+                text.push_str(&files.iter().map(|f| f.uri().to_string()).collect::<Vec<_>>().join("\n"));
+                display.clipboard().set_text(&text);
+            }
             *self.clipboard.borrow_mut() = (files, cut);
         };
         match key {
@@ -889,6 +907,7 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
         ("copy", "Copy", gdk::Key::c, true),
         ("cut", "Cut", gdk::Key::x, true),
         ("paste", "Paste", gdk::Key::v, true),
+        ("desktop", "Copy to Desktop", gdk::Key::VoidSymbol, false),
         ("rename", "Rename…", gdk::Key::F2, false),
         ("new", "New Folder…", gdk::Key::n, true),
         ("tag-work", "Toggle Tag: Work", gdk::Key::VoidSymbol, false),
@@ -905,6 +924,12 @@ fn build(application: &gtk::Application, start: Option<gio::File>) {
                 if let Some(info) = a.selected().first() {
                     a.open(info);
                 }
+            }
+            "desktop" => {
+                let desktop = glib::user_special_dir(glib::UserDirectory::Desktop)
+                    .unwrap_or_else(|| glib::home_dir().join("Desktop"));
+                let files = a.selected().iter().filter_map(file_of).collect();
+                a.transfer(files, gio::File::for_path(desktop), false);
             }
             "tag-work" => a.toggle_tag("Work"),
             "tag-debian" => a.toggle_tag("Debian"),

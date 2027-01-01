@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox ESR
+Exec=firefox-esr %U
+Icon=firefox-esr
+NoDisplay=true

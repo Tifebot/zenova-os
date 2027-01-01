@@ -286,8 +286,10 @@ def group_rows(page):
 
 
 class ControlCenter(Gtk.Application):
-    def __init__(self):
-        super().__init__(application_id="name.zenova.ControlCenter")
+    def __init__(self, initial_page="general"):
+        super().__init__(application_id="name.zenova.ControlCenter",
+                         flags=Gio.ApplicationFlags.NON_UNIQUE if initial_page != "general" else Gio.ApplicationFlags.FLAGS_NONE)
+        self.initial_page = initial_page
         self.window = None
         self.stack = None
 
@@ -524,8 +526,9 @@ class ControlCenter(Gtk.Application):
         self.navigation_history = ["general"]
         self.navigation_history_index = 0
         self._history_navigation = False
-        self.nav_buttons["general"].set_active(True)
-        self.stack.set_visible_child_name("general")
+        initial = self.initial_page if self.initial_page in self.nav_buttons else "general"
+        self.nav_buttons[initial].set_active(True)
+        self.stack.set_visible_child_name(initial)
         self.window.present()
 
     def on_nav(self, button, name):
@@ -1184,4 +1187,8 @@ class ControlCenter(Gtk.Application):
 
 
 if __name__ == "__main__":
-    raise SystemExit(ControlCenter().run())
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--page", default="general")
+    args = parser.parse_args()
+    raise SystemExit(ControlCenter(args.page).run(["zenova-settings"]))

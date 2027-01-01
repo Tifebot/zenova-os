@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Exec=loupe %U
+Icon=org.gnome.Loupe
+NoDisplay=true

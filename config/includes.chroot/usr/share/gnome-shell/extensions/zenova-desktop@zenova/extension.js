@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export default class ZenovaDesktop extends Extension {
@@ -15,7 +16,11 @@ export default class ZenovaDesktop extends Extension {
         this._icons = new St.Widget({reactive: true, can_focus: true});
         this._icons.connect('button-press-event', (actor, event) => {
             if (event.get_source() !== actor) return Clutter.EVENT_PROPAGATE;
-            if (event.get_button() === 3) this._contextMenu(event);
+            if (event.get_button() === 3) {
+                this._selected.clear();
+                for (const item of this._tiles.values()) item.tile.remove_style_class_name('zdw-selected');
+                this._contextMenu(event, null);
+            }
             else {
                 this._closeMenu();
                 this._selected.clear();
@@ -33,7 +38,8 @@ export default class ZenovaDesktop extends Extension {
             const [, bytes] = this._positionFile.load_contents(null);
             this._positions = JSON.parse(new TextDecoder().decode(bytes));
         } catch {}
-        this._desktopPath = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP);
+        this._desktopPath = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+            || GLib.build_filenamev([GLib.get_home_dir(), 'Desktop']);
         if (this._desktopPath) {
             GLib.mkdir_with_parents(this._desktopPath, 0o755);
             this._desktopDir = Gio.File.new_for_path(this._desktopPath);
@@ -47,8 +53,11 @@ export default class ZenovaDesktop extends Extension {
         this._buildWidgets();
         this._buildIcons();
 
-        Main.layoutManager._backgroundGroup.add_child(this._widgets);
-        Main.layoutManager._backgroundGroup.add_child(this._icons);
+        // Place the desktop above the wallpaper and below application windows.
+        this._desktopLayer = new St.Widget({reactive: true});
+        this._desktopLayer.add_child(this._icons);
+        this._desktopLayer.add_child(this._widgets);
+        Main.layoutManager._backgroundGroup.add_child(this._desktopLayer);
 
         this._iface.connectObject('changed::color-scheme', () => this._syncTheme(), this);
         this._monitors.connectObject('mount-added', () => this._buildIcons(), 'mount-removed', () => this._buildIcons(), this);
@@ -75,9 +84,8 @@ export default class ZenovaDesktop extends Extension {
         if (this._refreshId) GLib.source_remove(this._refreshId);
         this._dirMonitor?.cancel();
         this._menu?.destroy();
-        this._widgets?.destroy();
-        this._icons?.destroy();
-        this._widgets = this._icons = null;
+        this._desktopLayer?.destroy();
+        this._desktopLayer = this._widgets = this._icons = null;
     }
 
     _syncTheme() {
@@ -96,7 +104,12 @@ export default class ZenovaDesktop extends Extension {
         this._calCard = new St.BoxLayout({vertical: true, style_class: 'zdw-card', style: 'spacing: 2px;'});
         this._weekday = new St.Label({style_class: 'zdw-weekday'});
         this._day = new St.Label({style_class: 'zdw-day'});
-        this._calSub = new St.Label({text: 'No events today', style_class: 'zdw-muted'});
+        this._calSub = new St.Label({text: 'Open Calendar', style_class: 'zdw-muted'});
+        this._calCard.reactive = true;
+        this._calCard.connect('button-press-event', () => {
+            Gio.DesktopAppInfo.new('org.zenova.Calendar.desktop')?.launch([], null);
+            return Clutter.EVENT_STOP;
+        });
         this._calCard.add_child(this._weekday);
         this._calCard.add_child(this._day);
         this._calCard.add_child(this._calSub);
@@ -130,6 +143,16 @@ export default class ZenovaDesktop extends Extension {
         const now = GLib.DateTime.new_now_local();
         this._weekday.text = now.format('%A').toUpperCase();
         this._day.text = now.format('%-d');
+        try {
+            const path = GLib.build_filenamev([GLib.get_user_cache_dir(), 'zenova', 'calendar-agenda.json']);
+            const [, bytes] = GLib.file_get_contents(path);
+            const agenda = JSON.parse(new TextDecoder().decode(bytes));
+            this._calSub.text = agenda.date === now.format('%Y-%m-%d')
+                ? (agenda.title || (agenda.count ? `${agenda.count} event(s) today` : 'No events today'))
+                : 'Open Calendar';
+        } catch {
+            this._calSub.text = 'Open Calendar';
+        }
 
         try {
             const [, bytes] = GLib.file_get_contents('/proc/stat');
@@ -185,12 +208,13 @@ export default class ZenovaDesktop extends Extension {
         tile.add_child(bg);
         tile.add_child(new St.Label({text: name, style_class: 'zdw-icon-label',
             x_align: Clutter.ActorAlign.CENTER}));
-        this._tiles.set(uri, {tile, movable, name});
+        this._tiles.set(uri, {tile, movable: true, managed: movable, name, isFolder});
+        if (this._positions.__hideIcons) tile.hide();
         tile.connect('button-press-event', (_actor, event) => {
             const button = event.get_button();
             if (button === 3) {
                 if (!this._selected.has(uri)) this._select(uri, false);
-                this._contextMenu(event);
+                this._contextMenu(event, uri);
                 return Clutter.EVENT_STOP;
             }
             if (button !== 1) return Clutter.EVENT_PROPAGATE;
@@ -204,7 +228,7 @@ export default class ZenovaDesktop extends Extension {
             this._select(uri, ctrl);
             tile.grab_key_focus();
             this._desktopActive = true;
-            if (movable && this._selected.has(uri)) {
+            if (this._selected.has(uri)) {
                 const [tx, ty] = tile.get_position();
                 this._drag = {uri, x, y, tx, ty, moved: false};
             }
@@ -223,7 +247,14 @@ export default class ZenovaDesktop extends Extension {
     }
 
     _open(uri) {
-        try { Gio.AppInfo.launch_default_for_uri(uri, null); }
+        try {
+            const file = Gio.File.new_for_uri(uri);
+            if (file.get_path()?.endsWith('.desktop')) {
+                const app = Gio.DesktopAppInfo.new_from_filename(file.get_path());
+                if (!app) throw new Error('This application shortcut is invalid.');
+                app.launch([], null);
+            } else Gio.AppInfo.launch_default_for_uri(uri, null);
+        }
         catch (e) { Main.notify('Zenova Desktop', String(e.message)); }
     }
 
@@ -269,6 +300,10 @@ export default class ZenovaDesktop extends Extension {
         } else if (ctrl && (key === Clutter.KEY_c || key === Clutter.KEY_x)) {
             this._copy(key === Clutter.KEY_x);
         } else if (ctrl && key === Clutter.KEY_v) this._paste();
+        else if (key === Clutter.KEY_F2 && this._selected.size === 1) {
+            const uri = [...this._selected][0];
+            if (this._tiles.get(uri)?.managed) this._rename(uri);
+        } else if (key === Clutter.KEY_Delete && this._selected.size) this._trash();
         else if (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter) {
             for (const uri of this._selected) this._open(uri);
         } else if (key === Clutter.KEY_Escape) {
@@ -287,14 +322,12 @@ export default class ZenovaDesktop extends Extension {
     }
 
     _copy(cut) {
-        const uris = [...this._selected].filter(uri => this._tiles.get(uri)?.movable);
+        const uris = [...this._selected].filter(uri => this._tiles.get(uri)?.managed);
         if (!uris.length) return;
         this._clipboard = {uris, cut};
         const clipboard = St.Clipboard.get_default();
         const data = (cut ? 'cut' : 'copy') + '\n' + uris.join('\n');
-        if (clipboard.set_content)
-            clipboard.set_content(St.ClipboardType.CLIPBOARD, 'x-special/gnome-copied-files', new GLib.Bytes(data));
-        else clipboard.set_text(St.ClipboardType.CLIPBOARD, uris.join('\n'));
+        clipboard.set_text(St.ClipboardType.CLIPBOARD, data);
     }
 
     _paste() {
@@ -338,15 +371,178 @@ export default class ZenovaDesktop extends Extension {
 
     _closeMenu() { this._menu?.destroy(); this._menu = null; }
 
-    _contextMenu(event) {
+    _prompt(title, initial, action) {
+        const dialog = new ModalDialog.ModalDialog();
+        dialog.contentLayout.add_child(new St.Label({text: title, style_class: 'headline'}));
+        const field = new St.Entry({text: initial, can_focus: true, x_expand: true});
+        dialog.contentLayout.add_child(field);
+        const submit = () => {
+            const value = field.get_text().trim();
+            if (!value || value === '.' || value === '..' || value.includes('/')) {
+                Main.notify('Zenova Desktop', 'Enter a valid name without slashes.');
+                return;
+            }
+            try { action(value); dialog.close(); this._queueRefresh(); }
+            catch (e) { Main.notify('Zenova Desktop', String(e.message)); }
+        };
+        field.clutter_text.connect('activate', submit);
+        dialog.setButtons([{label: 'Cancel', action: () => dialog.close()},
+            {label: 'OK', action: submit, default: true}]);
+        dialog.open();
+        field.grab_key_focus();
+    }
+
+    _newItem(folder) {
+        if (!this._desktopDir) return;
+        this._prompt(folder ? 'New folder' : 'New text document', folder ? 'New folder' : 'New document.txt', name => {
+            const file = this._desktopDir.get_child(name);
+            if (folder) file.make_directory(null);
+            else file.create(Gio.FileCreateFlags.NONE, null).close(null);
+        });
+    }
+
+    _addShortcut() {
+        if (!this._desktopDir) return;
+        const dialog = new ModalDialog.ModalDialog();
+        dialog.contentLayout.add_child(new St.Label({text: 'Add app shortcut', style_class: 'headline'}));
+        const search = new St.Entry({hint_text: 'Search applications', can_focus: true});
+        dialog.contentLayout.add_child(search);
+        const scroll = new St.ScrollView({style: 'width: 380px; height: 320px;'});
+        const list = new St.BoxLayout({vertical: true, style: 'spacing: 4px;'});
+        scroll.set_child(list);
+        dialog.contentLayout.add_child(scroll);
+        const apps = Gio.AppInfo.get_all().filter(a => a.should_show() && a.get_filename?.())
+            .sort((a, b) => a.get_display_name().localeCompare(b.get_display_name()));
+        const populate = () => {
+            list.destroy_all_children();
+            const query = search.get_text().toLowerCase();
+            for (const app of apps.filter(a => a.get_display_name().toLowerCase().includes(query))) {
+                const row = new St.BoxLayout({style: 'spacing: 10px;'});
+                row.add_child(new St.Icon(app.get_icon() ? {gicon: app.get_icon(), icon_size: 22}
+                    : {icon_name: 'application-x-executable-symbolic', icon_size: 22}));
+                row.add_child(new St.Label({text: app.get_display_name()}));
+                const button = new St.Button({child: row, style_class: 'zdw-menu-item', reactive: true});
+                button.connect('clicked', () => {
+                    try {
+                        const source = Gio.File.new_for_path(app.get_filename());
+                        source.copy(this._desktopDir.get_child(source.get_basename()), Gio.FileCopyFlags.NONE, null, null);
+                        // Copy in the correct direction without overwriting existing shortcuts.
+                    } catch (e) { Main.notify('Zenova Desktop', String(e.message)); return; }
+                    dialog.close();
+                    this._queueRefresh();
+                });
+                list.add_child(button);
+            }
+        };
+        // Gio.File.copy() copies from the receiver to its argument.
+        search.clutter_text.connect('text-changed', populate);
+        dialog.setButtons([{label: 'Cancel', action: () => dialog.close()}]);
+        populate();
+        dialog.open();
+        search.grab_key_focus();
+    }
+
+    _rename(uri) {
+        const file = Gio.File.new_for_uri(uri);
+        this._prompt('Rename', file.get_basename(), name => {
+            const renamed = file.set_display_name(name, null);
+            if (this._positions[uri]) {
+                this._positions[renamed.get_uri()] = this._positions[uri];
+                delete this._positions[uri];
+                this._savePositions();
+            }
+        });
+    }
+
+    _trash() {
+        const uris = [...this._selected].filter(uri => this._tiles.get(uri)?.managed);
+        if (!uris.length) return;
+        const dialog = new ModalDialog.ModalDialog();
+        dialog.contentLayout.add_child(new St.Label({text: 'Move selected items to Trash?'}));
+        dialog.setButtons([{label: 'Cancel', action: () => dialog.close()}, {label: 'Move to Trash', action: () => {
+            for (const uri of uris) {
+                try { Gio.File.new_for_uri(uri).trash(null); }
+                catch (e) { Main.notify('Zenova Desktop', String(e.message)); }
+            }
+            dialog.close();
+            this._queueRefresh();
+        }}]);
+        dialog.open();
+    }
+
+    _properties(uri) {
+        try {
+            const file = Gio.File.new_for_uri(uri);
+            const info = file.query_info('standard::display-name,standard::size,standard::content-type', Gio.FileQueryInfoFlags.NONE, null);
+            const dialog = new ModalDialog.ModalDialog();
+            dialog.contentLayout.add_child(new St.Label({text: info.get_display_name(), style_class: 'headline'}));
+            dialog.contentLayout.add_child(new St.Label({text: file.get_parse_name()}));
+            dialog.contentLayout.add_child(new St.Label({text: info.get_content_type() || 'Folder'}));
+            dialog.contentLayout.add_child(new St.Label({text: GLib.format_size(info.get_size())}));
+            dialog.setButtons([{label: 'Close', action: () => dialog.close(), default: true}]);
+            dialog.open();
+        } catch (e) { Main.notify('Zenova Desktop', String(e.message)); }
+    }
+
+    _settings(page) {
+        try {
+            Gio.Subprocess.new(['/usr/bin/python3', '/usr/lib/zenova/control_center.py', '--page', page],
+                Gio.SubprocessFlags.NONE);
+        } catch (e) { Main.notify('Zenova Desktop', String(e.message)); }
+    }
+
+    _arrange(sort) {
+        for (const key of Object.keys(this._positions))
+            if (!key.startsWith('__')) delete this._positions[key];
+        this._positions.__sort = sort;
+        this._savePositions();
+        this._position();
+    }
+
+    _align() {
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m) return;
+        for (const [uri, item] of this._tiles) {
+            const [x, y] = item.tile.get_position();
+            const col = Math.max(0, Math.round((m.width - 116 - x) / 116));
+            const row = Math.max(0, Math.round((y - 44) / 108));
+            this._positions[uri] = [m.width - 116 - col * 116, 44 + row * 108];
+        }
+        this._savePositions();
+        this._position();
+    }
+
+    _contextMenu(event, uri) {
         this._closeMenu();
         const menu = new St.BoxLayout({vertical: true, reactive: true, style_class: 'zdw-menu'});
         this._menu = menu;
-        for (const [label, action] of [
-            ['Open', () => { for (const uri of this._selected) this._open(uri); }],
-            ['Copy', () => this._copy(false)], ['Cut', () => this._copy(true)],
-            ['Paste onto Desktop', () => this._paste()],
-        ]) {
+        const items = uri ? [
+            ['Open', () => { for (const id of this._selected) this._open(id); }],
+            ...(this._tiles.get(uri)?.managed ? [
+                ['Copy', () => this._copy(false)], ['Cut', () => this._copy(true)],
+                ['Rename', () => this._rename(uri)], ['Move to Trash', () => this._trash()]] : []),
+            ['Properties', () => this._properties(uri)],
+        ] : [
+            ['Open Desktop in Files', () => this._open(this._desktopDir.get_uri())],
+            ['New folder', () => this._newItem(true)], ['New text document', () => this._newItem(false)],
+            ['Add app shortcut…', () => this._addShortcut()], ['Paste', () => this._paste()],
+            ['Select all', () => {
+                this._selected = new Set([...this._tiles].filter(([, item]) => item.movable).map(([id]) => id));
+                for (const [id, item] of this._tiles)
+                    if (this._selected.has(id)) item.tile.add_style_class_name('zdw-selected');
+            }],
+            ['Sort by name', () => this._arrange('name')],
+            ['Sort by type', () => this._arrange('type')],
+            ['Align icons to grid', () => this._align()],
+            [this._positions.__hideIcons ? 'Show desktop icons' : 'Hide desktop icons', () => {
+                this._positions.__hideIcons = !this._positions.__hideIcons;
+                this._savePositions(); this._buildIcons();
+            }],
+            ['Refresh', () => this._buildIcons()],
+            ['Display settings…', () => this._settings('displays')],
+            ['Personalize…', () => this._settings('appearance')],
+        ];
+        for (const [label, action] of items) {
             const button = new St.Button({label, style_class: 'zdw-menu-item', reactive: true});
             button.connect('clicked', () => { this._closeMenu(); action(); });
             menu.add_child(button);
@@ -356,7 +552,8 @@ export default class ZenovaDesktop extends Extension {
         const m = Main.layoutManager.primaryMonitor;
         const [, w] = menu.get_preferred_width(-1);
         const [, h] = menu.get_preferred_height(-1);
-        menu.set_position(Math.min(x, m.x + m.width - w), Math.min(y, m.y + m.height - h));
+        menu.set_position(Math.max(m.x, Math.min(x, m.x + m.width - w)),
+            Math.max(m.y + 28, Math.min(y, m.y + m.height - h)));
     }
 
     _buildIcons() {
@@ -375,7 +572,12 @@ export default class ZenovaDesktop extends Extension {
                     const name = info.get_name();
                     if (name.startsWith('.')) continue;
                     const folder = info.get_file_type() === Gio.FileType.DIRECTORY;
-                    this._addIconTile(name, info.get_icon() || (folder ? 'folder-symbolic' : 'text-x-generic-symbolic'),
+                    let display = name, icon = info.get_icon() || (folder ? 'folder-symbolic' : 'text-x-generic-symbolic');
+                    if (name.endsWith('.desktop')) {
+                        const app = Gio.DesktopAppInfo.new_from_filename(this._desktopDir.get_child(name).get_path());
+                        if (app) { display = app.get_display_name(); icon = app.get_icon() || icon; }
+                    }
+                    this._addIconTile(display, icon,
                         folder, this._desktopDir.get_child(name).get_uri(), true);
                 }
                 en.close(null);
@@ -388,17 +590,25 @@ export default class ZenovaDesktop extends Extension {
 
     _position() {
         const m = Main.layoutManager.primaryMonitor;
-        if (!m || !this._widgets || !this._icons)
+        if (!m || !this._widgets || !this._icons || !this._desktopLayer)
             return;
-        this._widgets.set_position(m.x + 22, m.y + 48);
-        this._icons.set_position(m.x, m.y);
+        this._desktopLayer.set_position(m.x, m.y);
+        this._desktopLayer.set_size(m.width, m.height);
+        this._widgets.set_position(22, 48);
+        this._icons.set_position(0, 0);
         this._icons.set_size(m.width, m.height);
         let index = 0;
-        const rows = Math.max(1, Math.floor((m.height - 160) / 100));
-        for (const [uri, item] of this._tiles) {
-            const saved = item.movable ? this._positions[uri] : null;
-            const x = saved ? saved[0] : m.width - 108 - Math.floor(index / rows) * 100;
-            const y = saved ? saved[1] : 44 + (index % rows) * 100;
+        const rows = Math.max(1, Math.floor((m.height - 160) / 108));
+        const tiles = [...this._tiles];
+        if (this._positions.__sort) {
+            const byType = this._positions.__sort === 'type';
+            tiles.sort((a, b) => (byType ? Number(b[1].isFolder) - Number(a[1].isFolder) : 0)
+                || a[1].name.localeCompare(b[1].name));
+        }
+        for (const [uri, item] of tiles) {
+            const saved = this._positions[uri];
+            const x = saved ? saved[0] : m.width - 116 - Math.floor(index / rows) * 116;
+            const y = saved ? saved[1] : 44 + (index % rows) * 108;
             item.tile.set_position(Math.max(0, Math.min(m.width - 96, x)),
                 Math.max(36, Math.min(m.height - 100, y)));
             index++;

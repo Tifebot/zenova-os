@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Software
+Exec=gnome-software %U
+Icon=org.gnome.Software
+NoDisplay=true

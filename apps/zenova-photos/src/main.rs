@@ -98,6 +98,18 @@ fn is_image(path: &Path) -> bool {
     )
 }
 
+fn photo_from_path(path: PathBuf) -> Photo {
+    let secs = fs::metadata(&path).and_then(|m| m.modified()).ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let date = glib::DateTime::from_unix_local(secs).ok();
+    let year = date.as_ref().map(|d| d.year()).unwrap_or(0);
+    let month = date.as_ref().map(|d| d.month()).unwrap_or(0);
+    let date_label = date.as_ref().and_then(|d| d.format("%B %Y").ok())
+        .map(|s| s.to_string()).unwrap_or_else(|| "Unknown Date".to_string());
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    Photo { path, name, year, month, date_label }
+}
+
 fn scan_dir(dir: &Path, out: &mut Vec<Photo>, depth: usize) {
     if depth > 4 || out.len() > 600 {
         return;
@@ -110,23 +122,7 @@ fn scan_dir(dir: &Path, out: &mut Vec<Photo>, depth: usize) {
                 scan_dir(&path, out, depth + 1);
             }
         } else if is_image(&path) {
-            let secs = entry
-                .metadata()
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
-            let dt = glib::DateTime::from_unix_local(secs).ok();
-            let year = dt.as_ref().map(|d| d.year()).unwrap_or(0);
-            let month = dt.as_ref().map(|d| d.month()).unwrap_or(0);
-            let date_label = dt
-                .as_ref()
-                .and_then(|d| d.format("%B %Y").ok())
-                .map(|s| s.to_string())
-                .unwrap_or_else(|| "Unknown Date".to_string());
-            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            out.push(Photo { path, name, year, month, date_label });
+            out.push(photo_from_path(path));
         }
     }
 }
@@ -380,7 +376,7 @@ window.zp-win.zenova-dark { background: #1e1e22; color: #f0f0f3; }
 .zenova-dark .zp-muted { color: #a0a0aa; }
 "#;
 
-fn build(application: &gtk::Application) {
+fn build(application: &gtk::Application, start: Option<PathBuf>) {
     let sidebar = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).css_classes(["zp-sidebar"]).width_request(200).build();
     let header_title = gtk::Label::builder().label("Library").css_classes(["zp-title"]).build();
     let count_label = gtk::Label::builder().label("0 Photos").css_classes(["zp-muted"]).valign(gtk::Align::Center).build();
@@ -453,10 +449,17 @@ fn build(application: &gtk::Application) {
     app.build_sidebar();
     app.render();
     app.window.present();
+    if let Some(path) = start {
+        if path.is_file() && is_image(&path) {
+            app.open_viewer(photo_from_path(path));
+        }
+    }
 }
 
 fn main() -> glib::ExitCode {
-    let app = gtk::Application::builder().application_id("org.zenova.Photos").build();
-    app.connect_activate(build);
+    let app = gtk::Application::builder().application_id("org.zenova.Photos")
+        .flags(gio::ApplicationFlags::HANDLES_OPEN).build();
+    app.connect_activate(|a| build(a, None));
+    app.connect_open(|a, files, _| build(a, files.first().and_then(|f| f.path())));
     app.run()
 }

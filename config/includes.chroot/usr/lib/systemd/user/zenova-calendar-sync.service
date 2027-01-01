@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync Zenova Calendar subscriptions
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/zenova/calendar_feeds.py

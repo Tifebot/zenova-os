@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Zenova Calendar background tasks
+
+[Timer]
+OnCalendar=minutely
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -23,9 +23,12 @@ README was written. Check the run for the final result and source SHA.
 ## Desktop experience
 
 - **Desktop** — Calendar and system widgets, device icons and files from the
-  Desktop folder. Select icons, drag to arrange them, and use the context menu
-  or Ctrl+C, Ctrl+X and Ctrl+V to transfer files. Positions are saved locally.
-  Transfers refuse existing destination names.
+  Desktop folder. Right-click the desktop to create a folder or text document,
+  add an application shortcut, paste files, arrange icons or open display and
+  appearance settings. Select and drag icons to arrange them. File menus include
+  rename, copy, cut, properties and Move to Trash. Ctrl+C, Ctrl+X and Ctrl+V
+  transfer local files. Positions are saved locally and transfers refuse existing
+  destination names. Files also offers Copy to Desktop.
 - **Dock** — Floating app launcher with running indicators, hover enlargement,
   Trash and draggable favorite ordering.
 - **Menu bar and Control Centre** — Zenova GNOME Shell extensions provide
@@ -47,17 +50,55 @@ first because logging out closes your session.
 | Zenova Notes | Organize and edit local notes and checklists. Click a checklist marker to toggle it. |
 | Zenova Music | Play local music and browse the library. |
 | Zenova Photos | Browse and view local photos. |
-| Zenova Store | Browse and install available Debian packages. |
+| Zenova Store | Browse compact app cards, open software details, review package versions and patch notes, and install available Debian packages. |
+| Zenova Calendar | Manage local events, reminders and calendars. Import or export iCalendar files and subscribe to read-only HTTPS calendars. |
+| Zenova Backup | Create encrypted Restic repositories, schedule file backups, browse and verify snapshots, and restore files. |
 | Zenova Code | Edit code, browse projects and use the terminal. |
 | Zenova Connect | View supported connected devices and notifications. |
 | Zenova Browser | Browse the web using WebKitGTK. |
 | Zenova Update Manager | Check for and install signed Zenova system updates. |
 | Zenova Setup | Install Zenova with a guided disk-selection and confirmation flow. |
 
-Native desktop applications use Rust and GTK4. Settings, the updater and
-installer use Python and GTK4. GNOME Shell extensions use JavaScript and CSS.
+Desktop applications use Rust or Python with GTK4. Store, Calendar, Backup,
+Settings, the updater and installer use Python for their interfaces or services. GNOME Shell extensions use JavaScript and CSS.
 Linux services such as GIO, NetworkManager and systemd supply system
 integration.
+
+## Desktop defaults and Store
+
+Zenova Files handles folders, Browser handles web links, Photos handles supported
+images, Music handles supported audio files, Code handles text and source files,
+and Calendar handles iCalendar files. A login helper applies these defaults once
+per user. Subsequent changes made in your own application settings are preserved.
+Selected Debian equivalents are hidden from the application menu while their
+underlying packages remain available for system components.
+
+Select any Store card to see its description, installed and available versions,
+and available changelog or Zenova release notes. Package dates come from
+changelogs, installation logs or the published Zenova release asset when
+available. Opening Zenova release details contacts the public release feed.
+Installing or updating Debian packages requires system authorization. Use
+Update Manager for signed Zenova OS updates.
+
+## Calendar and Backup
+
+Calendar stores events and tasks in the user's local data directory. It supports
+day, week and month views, recurring events, time zones, reminders and calendar
+filtering. Import open checklists from Notes as independent reminders. HTTPS
+subscriptions are read-only and store private URLs in the desktop secret service.
+Desktop and lock-screen event titles are hidden by default. The optional Focus
+setting temporarily silences notification banners during events in a calendar
+named Focus. Reminder and subscription timers run while the user is signed in.
+
+Backup uses Restic with a separate private repository password for each
+destination. Add a local directory or SSH destination, choose source folders,
+and configure a schedule if desired. Export the recovery key to a secure
+location separate from the repository. Scheduled backups require the user
+session and available destination. Verification reads the repository and can
+take time. Restore to a new folder or, for paths within your home directory,
+to the original location with an explicit overwrite choice. Pruning requires
+a preview and confirmation. This tool restores files and does not create
+bootable disk images.
 
 ## Install an update
 

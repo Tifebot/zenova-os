@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Zenova Backup
+Comment=Back up and restore your files
+Exec=zenova-backup
+Icon=org.zenova.Backup
+Terminal=false
+Type=Application
+Categories=System;Archiving;
+StartupWMClass=org.zenova.Backup

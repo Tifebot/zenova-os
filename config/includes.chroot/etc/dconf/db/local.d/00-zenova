@@ -13,7 +13,7 @@ button-layout='close,minimize,maximize:'
 
 [org/gnome/shell]
 enabled-extensions=['zenova-control@zenova', 'zenova-dock@zenova', 'zenova-desktop@zenova', 'zenova-lock@zenova', 'blur-my-shell@aunetx', 'ubuntu-appindicators@ubuntu.com']
-favorite-apps=['org.zenova.Files.desktop', 'org.gnome.Terminal.desktop', 'org.zenova.Browser.desktop', 'org.zenova.Code.desktop', 'org.zenova.Store.desktop', 'zenova-control-center.desktop']
+favorite-apps=['org.zenova.Files.desktop', 'org.zenova.Notes.desktop', 'org.zenova.Browser.desktop', 'org.zenova.Code.desktop', 'org.zenova.Store.desktop', 'zenova-control-center.desktop']
 
 [org/gnome/shell/extensions/dash2dock-lite]
 animate-icons=true

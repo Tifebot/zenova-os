@@ -87,3 +87,8 @@ cryptsetup-bin
 plymouth
 plymouth-themes
 plymouth-label
+restic
+python3-dateutil
+python3-icalendar
+libnotify-bin
+libsecret-tools
