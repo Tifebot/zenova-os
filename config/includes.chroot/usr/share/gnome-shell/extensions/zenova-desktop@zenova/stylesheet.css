@@ -72,3 +72,8 @@
   font-size: 8.5pt;
   font-weight: 600;
 }
+.zdw-icon-tile { width: 96px; height: 88px; }
+.zdw-selected { background-color: rgba(55, 128, 235, 0.48); border-radius: 12px; }
+.zdw-menu { background-color: #30343e; color: white; border-radius: 12px; padding: 6px; }
+.zdw-menu-item { padding: 7px 14px; border-radius: 7px; text-align: left; }
+.zdw-menu-item:hover { background-color: #3976d9; }

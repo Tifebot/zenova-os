@@ -220,58 +220,27 @@ impl App {
         }
     }
 
-    fn rebuild_checks(self: &Rc<Self>, body: &str) {
-        while let Some(child) = self.checks_box.first_child() {
-            self.checks_box.remove(&child);
-        }
-        for (idx, line) in body.lines().enumerate() {
-            let (checked, text) = if let Some(rest) = line.strip_prefix("[x] ") {
-                (true, rest)
-            } else if let Some(rest) = line.strip_prefix("[X] ") {
-                (true, rest)
-            } else if let Some(rest) = line.strip_prefix("[ ] ") {
-                (false, rest)
-            } else {
-                continue;
-            };
-            let cb = gtk::CheckButton::builder().active(checked).css_classes(["zn-check"]).build();
-            let lbl = gtk::Label::builder().xalign(0.0).wrap(true).build();
-            if checked {
-                lbl.set_markup(&format!("<s>{}</s>", glib::markup_escape_text(text)));
-                lbl.add_css_class("zn-checked-text");
-            } else {
-                lbl.set_text(text);
-            }
-            cb.set_child(Some(&lbl));
-            let app = self.clone();
-            cb.connect_toggled(move |b| {
-                let mut st = app.state.borrow_mut();
-                let Some(id) = st.selected_id.clone() else { return };
-                let Some(note) = st.notes.iter_mut().find(|n| n.id == id) else { return };
-                let mut lines: Vec<String> = note.body.lines().map(|l| l.to_string()).collect();
-                if let Some(target) = lines.get_mut(idx) {
-                    let body_part = target
-                        .strip_prefix("[x] ")
-                        .or_else(|| target.strip_prefix("[X] "))
-                        .or_else(|| target.strip_prefix("[ ] "))
-                        .unwrap_or(target.as_str())
-                        .to_string();
-                    *target = if b.is_active() { format!("[x] {body_part}") } else { format!("[ ] {body_part}") };
-                }
-                note.body = lines.join("\n");
-                note.updated = now_secs();
-                let updated = note.clone();
-                save_note(&updated);
-                st.suppress = true;
-                drop(st);
-                app.editor.buffer().set_text(&updated.body);
-                app.date_label.set_text(&format_date(updated.updated));
-                app.state.borrow_mut().suppress = false;
-                app.rebuild_checks(&updated.body);
-                app.refresh_notes();
-            });
-            self.checks_box.append(&cb);
-        }
+    // Checklist markers live in the editor itself, preserving their position in the note.
+    fn rebuild_checks(self: &Rc<Self>, _body: &str) {
+        self.checks_box.set_visible(false);
+    }
+
+    fn toggle_checklist_line(self: &Rc<Self>, cursor: i32) {
+        let buf = self.editor.buffer();
+        let body = buf.text(&buf.start_iter(), &buf.end_iter(), true).to_string();
+        let before: String = body.chars().take(cursor.max(0) as usize).collect();
+        let line_index = before.chars().filter(|c| *c == '\n').count();
+        let mut lines: Vec<&str> = body.split('\n').collect();
+        let Some(line) = lines.get(line_index).copied() else { return };
+        let replacement = if let Some(t) = line.strip_prefix("[ ] ") {
+            format!("[x] {t}")
+        } else if let Some(t) = line.strip_prefix("[x] ").or_else(|| line.strip_prefix("[X] ")) {
+            format!("[ ] {t}")
+        } else { return };
+        lines[line_index] = &replacement;
+        buf.set_text(&lines.join("\n"));
+        buf.place_cursor(&buf.iter_at_offset(cursor));
+        self.persist_current();
     }
 
     fn persist_current(self: &Rc<Self>) {
@@ -527,6 +496,14 @@ fn build(application: &gtk::Application) {
     });
     let a = app.clone();
     check_btn.connect_clicked(move |_| a.add_checklist_line());
+    let toggle_btn = gtk::Button::builder().icon_name("object-select-symbolic").has_frame(false)
+        .tooltip_text("Toggle checklist item at cursor").build();
+    editor_top.append(&toggle_btn);
+    let a = app.clone();
+    toggle_btn.connect_clicked(move |_| {
+        let cursor: i32 = a.editor.buffer().property("cursor-position");
+        a.toggle_checklist_line(cursor);
+    });
     let (a, ed) = (app.clone(), editor.clone());
     bold_btn.connect_clicked(move |_| {
         ed.buffer().insert_at_cursor("**bold**");
@@ -544,6 +521,30 @@ fn build(application: &gtk::Application) {
     title_entry.connect_changed(move |_| a.persist_current());
     let a = app.clone();
     editor.buffer().connect_changed(move |_| a.persist_current());
+    // Clicking the marker toggles it in place. The note text is rendered only once.
+    let click = gtk::GestureClick::new();
+    click.set_button(1);
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let a = app.clone();
+    click.connect_pressed(move |gesture, _, x, y| {
+        let (bx, by) = a.editor.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
+        if let Some(iter) = a.editor.iter_at_location(bx, by) {
+            if iter.line_offset() < 3 {
+                let buf = a.editor.buffer();
+                let start = buf.iter_at_offset(0);
+                let end = buf.iter_at_offset(iter.offset());
+                let prefix = buf.text(&start, &end, true);
+                let line_start = prefix.as_str().rfind('\n').map_or(0, |n| n + 1);
+                let body = buf.text(&buf.start_iter(), &buf.end_iter(), true).to_string();
+                let rest = &body[line_start..];
+                if rest.starts_with("[ ] ") || rest.starts_with("[x] ") || rest.starts_with("[X] ") {
+                    gesture.set_state(gtk::EventSequenceState::Claimed);
+                    a.toggle_checklist_line(iter.offset());
+                }
+            }
+        }
+    });
+    editor.add_controller(click);
 
     app.refresh_folders();
     app.refresh_notes();

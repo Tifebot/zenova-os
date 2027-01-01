@@ -6,26 +6,46 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getDefault as getSystemActions} from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-function hasFingerprintReader() {
-    try {
-        const [ok, out] = GLib.spawn_command_line_sync('fprintd-list ' + GLib.get_user_name());
-        return ok && /#0:|right-|left-|finger/i.test(new TextDecoder().decode(out));
-    } catch {
-        return false;
-    }
-}
-
 export default class ZenovaLock extends Extension {
     enable() {
-        this._shieldId = Main.screenShield?.connect('active-changed', () => this._apply());
-        this._apply();
+        this._shieldId = Main.screenShield?.connect('active-changed', () => this._schedule());
+        this._monitorId = Main.layoutManager.connect('monitors-changed', () => {
+            this._restore();
+            this._schedule();
+        });
+        this._schedule();
     }
 
     disable() {
+        if (this._retry) GLib.source_remove(this._retry);
+        this._retry = 0;
+        if (this._monitorId) Main.layoutManager.disconnect(this._monitorId);
         if (this._shieldId)
             Main.screenShield.disconnect(this._shieldId);
         this._shieldId = 0;
         this._restore();
+    }
+
+    _schedule() {
+        if (this._retry) GLib.source_remove(this._retry);
+        let attempts = 0;
+        this._retry = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
+            if (!Main.screenShield?.active) {
+                this._retry = 0;
+                this._restore();
+                return GLib.SOURCE_REMOVE;
+            }
+            if (Main.screenShield?._dialog?._clock && Main.screenShield._dialog._promptBox) {
+                try { this._apply(); } catch (e) { logError(e, 'Zenova lock styling'); }
+                this._retry = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            if (++attempts >= 40) {
+                this._retry = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     _powerBtn(iconName, label, action) {
@@ -43,7 +63,7 @@ export default class ZenovaLock extends Extension {
 
     _apply() {
         const dialog = Main.screenShield?._dialog;
-        if (!dialog?._clock || dialog === this._dialog)
+        if (!dialog?._clock || !dialog._promptBox || !dialog._adjustment || !Main.layoutManager.primaryMonitor || dialog === this._dialog)
             return;
         this._restore();
         this._dialog = dialog;
@@ -74,7 +94,7 @@ export default class ZenovaLock extends Extension {
         dialog.add_child(this._powerBox);
 
         this._hintLabel = new St.Label({
-            text: hasFingerprintReader() ? 'Fingerprint or Enter Password' : 'Enter Password',
+            text: 'Unlock to continue',
             style_class: 'zl-hint',
             x_align: Clutter.ActorAlign.CENTER,
         });

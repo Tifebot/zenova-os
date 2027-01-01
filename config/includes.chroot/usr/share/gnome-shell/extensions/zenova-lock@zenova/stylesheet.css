@@ -42,3 +42,11 @@
   font-size: 8.5pt;
   color: rgba(255,255,255,0.88);
 }
+/* Keep the native GNOME authentication prompt and its focus indicators. */
+.zenova-lock StEntry.login-dialog-prompt-entry:focus {
+  border-color: rgba(255,255,255,0.9) !important;
+  background-color: rgba(255,255,255,0.32) !important;
+}
+.zl-power-btn:hover, .zl-switch-pill:hover {
+  border-color: rgba(255,255,255,0.72);
+}

@@ -38,11 +38,15 @@ export default class ZenovaDock extends Extension {
         Main.layoutManager.connectObject('monitors-changed', () => this._position(), this);
 
         this._syncTheme();
+        this._stageId = global.stage.connect('captured-event', (_stage, event) => this._captureDrag(event));
         this._rebuild();
         this._updateVisibility();
     }
 
     disable() {
+        if (this._stageId) global.stage.disconnect(this._stageId);
+        this._stageId = 0;
+        this._drag = null;
         this._shellSettings?.disconnectObject(this);
         this._iface?.disconnectObject(this);
         this._appSystem?.disconnectObject(this);
@@ -84,7 +88,43 @@ export default class ZenovaDock extends Extension {
         this._tooltip?.hide();
     }
 
-    _makeItem(name, iconActor, running, onClick) {
+    _captureDrag(event) {
+        if (!this._drag) return Clutter.EVENT_PROPAGATE;
+        const type = event.type();
+        if (type === Clutter.EventType.MOTION) {
+            const [x, y] = event.get_coords();
+            if (Math.hypot(x - this._drag.x, y - this._drag.y) > 7) {
+                this._drag.moved = true;
+                this._drag.box.opacity = 150;
+            }
+            return this._drag.moved ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        }
+        if (type !== Clutter.EventType.BUTTON_RELEASE) return Clutter.EVENT_PROPAGATE;
+        const drag = this._drag;
+        this._drag = null;
+        drag.box.opacity = 255;
+        if (!drag.moved) return Clutter.EVENT_PROPAGATE;
+        const [x, y] = event.get_coords();
+        const ids = this._shellSettings.get_strv('favorite-apps');
+        const from = ids.indexOf(drag.id);
+        if (from >= 0) {
+            const target = this._favoriteItems.find(item => {
+                const [left, top] = item.box.get_transformed_position();
+                const [width, height] = item.box.get_transformed_size();
+                return x >= left && x <= left + width && y >= top - 12 && y <= top + height + 12;
+            });
+            const to = target ? ids.indexOf(target.id) : -1;
+            if (to >= 0 && to !== from) {
+                ids.splice(from, 1);
+                ids.splice(to, 0, drag.id);
+                this._shellSettings.set_strv('favorite-apps', ids);
+            }
+        }
+        this._rebuild();
+        return Clutter.EVENT_STOP;
+    }
+
+    _makeItem(name, iconActor, running, onClick, favoriteId = null) {
         const box = new St.BoxLayout({vertical: true, x_align: Clutter.ActorAlign.CENTER});
         const btn = new St.Button({
             style_class: 'zd-item',
@@ -94,6 +134,16 @@ export default class ZenovaDock extends Extension {
             track_hover: true,
         });
         btn.connect('clicked', onClick);
+        if (favoriteId) {
+            this._favoriteItems.push({id: favoriteId, box});
+            btn.connect('button-press-event', (_actor, event) => {
+                if (event.get_button() === 1) {
+                    const [x, y] = event.get_coords();
+                    this._drag = {id: favoriteId, box, x, y, moved: false};
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
+        }
         btn.connect('enter-event', () => {
             btn.ease({scale_x: 1.18, scale_y: 1.18, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             btn.set_pivot_point(0.5, 1.0);
@@ -113,6 +163,7 @@ export default class ZenovaDock extends Extension {
     }
 
     _rebuild() {
+        this._favoriteItems = [];
         this._bar.destroy_all_children();
         this._hideTooltip();
 
@@ -141,7 +192,7 @@ export default class ZenovaDock extends Extension {
                     app.activate();
                 else
                     app.open_new_window(-1);
-            }));
+            }, favIds.includes(app.get_id()) ? app.get_id() : null));
         }
 
         const sep = new St.Widget({style_class: 'zd-sep', y_expand: true});
