@@ -56,7 +56,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(result, folder)
         args = run.call_args.args[0]
         self.assertEqual(args[:2], ["apt-get", "download"])
-        self.assertIn("--dest-dir=" + folder, args)
+        self.assertEqual(run.call_args.kwargs["cwd"], folder)
         self.assertIn("vlc=2.0", args)
 
     def test_store_downloads_signed_zenova_app_through_verified_path(self):
