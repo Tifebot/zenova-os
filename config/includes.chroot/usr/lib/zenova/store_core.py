@@ -169,8 +169,8 @@ def download_update(update, directory):
     members = update.get("members", [update])
     specs = pinned_specs(members)
     result = subprocess.run(
-        ["apt-get", "download", f"--dest-dir={destination}", *specs],
-        capture_output=True, text=True, timeout=1800, check=False,
+        ["apt-get", "download", *specs],
+        cwd=str(destination), capture_output=True, text=True, timeout=1800, check=False,
     )
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout)[-3000:] or "Package download failed.")
