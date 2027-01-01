@@ -218,7 +218,7 @@ def displays(app, box):
 
 
 def battery(app, box):
-    status = Gtk.Label(xalign=0)
+    status = Gtk.Label(xalign=0, wrap=True, max_width_chars=50)
     box.append(status)
     run(["sh", "-c", "upower -i $(upower -e | grep -m1 BAT) | grep -E 'state|percentage|time to'"],
         lambda ok, out: status.set_text(out.strip() or "No battery information."))

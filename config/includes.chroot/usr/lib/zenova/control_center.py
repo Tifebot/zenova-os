@@ -211,7 +211,6 @@ GROUP_CSS = b"""
 .zs-group > .panel, .zs-group > .card { background: transparent; border: none; border-bottom: 1px solid #474c58;
   border-radius: 0; margin: 0; padding: 9px 14px; box-shadow: none; }
 .zs-group > :last-child { border-bottom: none; }
-.zs-group:empty { border: none; }
 .zenova-light .zs-group { background: #ffffff; border-color: #d8d8dc; }
 .zenova-light stack, .zenova-light stack viewport { background: #f4f3f8; }
 .zenova-light .zs-group > .panel, .zenova-light .zs-group > .card { background: transparent; color: #1d1d1f;
@@ -443,6 +442,7 @@ class ControlCenter(Gtk.Application):
             page_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             page_scroller.set_child(page)
             self.stack.add_named(page_scroller, name)
+            self.stack.set_hhomogeneous(False)
 
             button = Gtk.ToggleButton()
             button.add_css_class("nav-button")
