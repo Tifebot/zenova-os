@@ -47,6 +47,27 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(updates), {"vlc"})
         self.assertEqual([m["name"] for m in updates["vlc"]["members"]], ["vlc", "vlc-bin"])
 
+    def test_store_downloads_only_the_selected_pinned_apt_update(self):
+        update = dict(name="vlc", version="2.0", kind="apt")
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(store_core.subprocess, "run",
+                          return_value=MagicMock(returncode=0, stdout="Fetched")) as run:
+            result = store_core.download_update(update, folder)
+        self.assertEqual(result, folder)
+        args = run.call_args.args[0]
+        self.assertEqual(args[:2], ["apt-get", "download"])
+        self.assertIn("--dest-dir=" + folder, args)
+        self.assertIn("vlc=2.0", args)
+
+    def test_store_downloads_signed_zenova_app_through_verified_path(self):
+        release = dict(kind="zenova-app", pkg="zenova-app-store", version="1.2",
+                       url="https://example.invalid/store.deb", digest="a" * 64)
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(zenova_updates, "download_app", return_value=folder + "/store.deb") as download:
+            result = store_core.download_update(release, folder)
+        self.assertEqual(result, folder + "/store.deb")
+        download.assert_called_once_with(release, folder)
+
     def test_store_does_not_install_unreviewed_apt_changes(self):
         update = dict(name="vlc", version="2", kind="apt")
         simulation = MagicMock(returncode=0, stdout="Inst vlc [1] (2 Repo)\nInst libc6 [1] (2 Repo)\n")
