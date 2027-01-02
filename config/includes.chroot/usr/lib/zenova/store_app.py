@@ -2,7 +2,7 @@
 """Zenova Store with compact app cards and package details."""
 import sys
 import store_core as core
-from product_ui import Product, Gtk, Gdk, Gio, GLib, box, card, label, button, clear, background, choose_file
+from product_ui import Product, Gtk, Gio, GLib, box, card, label, button, clear, background, choose_file
 
 
 class Store(Product):
