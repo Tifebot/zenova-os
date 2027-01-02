@@ -1,6 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Terminal
+Comment=Use the command line
 Exec=gnome-terminal
 Icon=org.gnome.Terminal
-NoDisplay=true
+Terminal=false
+Categories=System;TerminalEmulator;
+StartupNotify=true
+NoDisplay=false
