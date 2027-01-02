@@ -66,7 +66,15 @@ class Store(Product):
         if self.detail:
             self.render_detail()
             return
-        self.heading(name, "Zenova applications and Debian packages")
+        descriptions = {
+            "Discover": "Find useful apps for your everyday workflow.",
+            "Create": "Tools for design, audio and video creation.",
+            "Work": "Get productive with your documents and communication.",
+            "Develop": "Developer tools for building and shipping software.",
+            "Games": "Explore games available for Zenova and Debian.",
+            "Updates": "Keep your Zenova apps secure and up to date.",
+        }
+        self.heading(name, descriptions.get(name, "Explore applications for Zenova."))
         search = Gtk.SearchEntry(placeholder_text="Search apps and packages")
         search.set_text(self.query)
         self.body.append(search)
