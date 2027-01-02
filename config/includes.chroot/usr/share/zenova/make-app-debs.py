@@ -25,6 +25,9 @@ for app, spec in specs.items():
             dest = base / "share" / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(share / name, dest)
+        if app == "store":
+            # Store needs the versions of apps bundled in this OS image.
+            shutil.copy2(share / "app-versions.json", base / "share" / "app-versions.json")
         if spec.get("native"):
             dest = base / "bin" / ("zenova-" + app)
             dest.parent.mkdir(parents=True)

@@ -37,6 +37,9 @@ class StoreTests(unittest.TestCase):
             desktop.read(CHROOT / "usr/share/applications" / name)
             self.assertIn(mime, desktop["Desktop Entry"]["MimeType"].split(";"))
         self.assertEqual(config["Default Applications"]["application/zip"], "org.zenova.Files.desktop")
+        catalog = store_core.catalog()
+        self.assertFalse(any(item["name"] == "VLC" and item["category"] == "Play" for item in catalog))
+        self.assertTrue(any(item["name"] == "SuperTuxKart" and item["category"] == "Linux Games" for item in catalog))
         files_desktop = configparser.ConfigParser(interpolation=None)
         files_desktop.optionxform = str
         files_desktop.read(CHROOT / "usr/share/applications/org.zenova.Files.desktop")

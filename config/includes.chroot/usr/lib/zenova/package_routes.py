@@ -12,7 +12,8 @@ SYSTEM_PACKAGES = {
 }
 # Catalog tools without a desktop entry are applications too.
 CATALOG_APPS = {"blender", "gimp", "inkscape", "kdenlive", "audacity", "libreoffice",
-                "thunderbird", "neovim", "git", "lutris", "supertuxkart", "vlc"}
+                "thunderbird", "neovim", "git", "lutris", "supertuxkart", "vlc",
+                "0ad", "wesnoth", "openttd", "luanti"}
 
 
 def parse_upgrade_lines(output):

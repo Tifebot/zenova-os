@@ -193,28 +193,64 @@
   {
     "name": "Lutris",
     "pkg": "lutris",
-    "category": "Play",
+    "category": "Discover",
     "subtitle": "Open gaming platform for Debian",
     "icon": "applications-games-symbolic",
     "color": "zs-green",
     "exec": "lutris"
   },
   {
+    "name": "VLC",
+    "pkg": "vlc",
+    "category": "Discover",
+    "subtitle": "Universal media player",
+    "icon": "applications-multimedia-symbolic",
+    "color": "zs-amber",
+    "exec": "vlc"
+  },
+  {
     "name": "SuperTuxKart",
     "pkg": "supertuxkart",
-    "category": "Play",
+    "category": "Linux Games",
     "subtitle": "3D arcade kart racing",
     "icon": "applications-games-symbolic",
     "color": "zs-blue",
     "exec": "supertuxkart"
   },
   {
-    "name": "VLC",
-    "pkg": "vlc",
-    "category": "Play",
-    "subtitle": "Universal media player",
-    "icon": "applications-multimedia-symbolic",
+    "name": "0 A.D.",
+    "pkg": "0ad",
+    "category": "Linux Games",
+    "subtitle": "Historical real-time strategy game",
+    "icon": "applications-games-symbolic",
     "color": "zs-amber",
-    "exec": "vlc"
+    "exec": "0ad"
+  },
+  {
+    "name": "Battle for Wesnoth",
+    "pkg": "wesnoth",
+    "category": "Linux Games",
+    "subtitle": "Turn-based fantasy strategy",
+    "icon": "applications-games-symbolic",
+    "color": "zs-green",
+    "exec": "wesnoth"
+  },
+  {
+    "name": "OpenTTD",
+    "pkg": "openttd",
+    "category": "Linux Games",
+    "subtitle": "Transport simulation and strategy",
+    "icon": "applications-games-symbolic",
+    "color": "zs-indigo",
+    "exec": "openttd"
+  },
+  {
+    "name": "Luanti",
+    "pkg": "luanti",
+    "category": "Linux Games",
+    "subtitle": "Open-world voxel sandbox platform",
+    "icon": "applications-games-symbolic",
+    "color": "zs-blue",
+    "exec": "luanti"
   }
 ]

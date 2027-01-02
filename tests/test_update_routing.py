@@ -86,6 +86,28 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(releases), {"zenova-app-store"})
         self.assertEqual(releases["zenova-app-store"]["name"], "Zenova Store")
 
+    def test_signed_app_updates_only_include_installed_or_bundled_apps(self):
+        releases = {
+            "zenova-app-files": dict(name="Zenova Files", version="0.2.0", pkg="zenova-app-files"),
+            "zenova-app-music": dict(name="Zenova Music", version="0.2.0", pkg="zenova-app-music"),
+        }
+        bundled = {"zenova-app-files": "0.1.9", "zenova-app-music": "0.2.0"}
+        with patch.object(store_core, "updates", return_value={}), \
+             patch.object(zenova_updates, "app_releases", return_value=releases), \
+             patch.object(zenova_updates, "bundled_app_versions", return_value=bundled):
+            updates, error, _releases = store_core.available_updates({})
+        self.assertFalse(error)
+        self.assertEqual(set(updates), {"zenova-app-files"})
+        self.assertEqual(updates["zenova-app-files"]["installed"], "0.1.9")
+
+    def test_signed_app_updates_do_not_list_uninstalled_apps(self):
+        releases = {"zenova-app-files": dict(name="Zenova Files", version="0.2.0", pkg="zenova-app-files")}
+        with patch.object(store_core, "updates", return_value={}), \
+             patch.object(zenova_updates, "app_releases", return_value=releases), \
+             patch.object(zenova_updates, "bundled_app_versions", return_value={}):
+            updates, _error, _releases = store_core.available_updates({})
+        self.assertEqual(updates, {})
+
     def test_failed_signature_never_returns_releases(self):
         with patch.object(zenova_updates, "download_bytes", side_effect=[b"sums", b"sig"]), \
              patch.object(zenova_updates, "verify_release_signature", side_effect=ValueError("invalid")):

@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """Zenova Store with compact app cards and package details."""
+import random
 import sys
 import store_core as core
-from product_ui import Product, Gtk, Gio, GLib, box, card, label, button, clear, background, choose_file
+from product_ui import Product, Gtk, Gdk, Gio, GLib, box, card, label, button, clear, background, choose_file
 
 
 class Store(Product):
@@ -90,9 +91,12 @@ class Store(Product):
         if self.page_name == "Updates" and not query:
             self.render_updates()
             return
+        if self.page_name == "Play" and not query:
+            self.render_play()
+            return
         items = [i for i in self.catalog if
                  (query and query in (i["name"] + " " + i["subtitle"]).casefold()) or
-                 (not query and (self.page_name == "Discover" and i["category"] == "Built-in" or
+                 (not query and (self.page_name == "Discover" and i["category"] in ("Built-in", "Discover") or
                                  i["category"] == self.page_name))]
         if query:
             known = {i["pkg"] for i in items}
@@ -149,14 +153,16 @@ class Store(Product):
             panel.append(row)
             self.results.append(panel)
         current = [i for i in self.catalog if i["pkg"].startswith("zenova-app-")
-                   and i["pkg"] in self.installed and i["pkg"] not in self.updates]
+                   and (i["pkg"] in self.installed or core.bundled_app_version(i["pkg"]))
+                   and i["pkg"] not in self.updates]
         if current:
             panel = card()
             panel.append(label("Up to Date", "subheading"))
             for item in current:
                 row = box(False, 10)
                 row.append(Gtk.Image(icon_name=item["icon"], pixel_size=24))
-                name = label(f'{item["name"]}  ·  Version {self.installed[item["pkg"]]}')
+                version = self.installed.get(item["pkg"]) or core.bundled_app_version(item["pkg"])
+                name = label(f'{item["name"]}  ·  Version {version}')
                 name.set_hexpand(True)
                 row.append(name)
                 row.append(label("Current", "muted"))
@@ -233,6 +239,251 @@ class Store(Product):
                 self.message(f"Downloaded {len(saved or [])} selected update package(s) to {directory}.")
         background(work, done)
 
+
+    def render_play(self):
+        self.results.append(label("Zenova Games", "subheading"))
+        self.results.append(label("Small games made for Zenova. Play instantly without installing extra packages.", "muted"))
+        zenova_grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+        for index, (name, description, action) in enumerate((
+            ("2048", "Combine matching tiles and reach 2048.", self.open_2048),
+            ("Snake", "Collect food, grow longer and avoid collisions.", self.open_snake),
+        )):
+            panel = card()
+            panel.append(label(name, "subheading"))
+            panel.append(label(description, "muted"))
+            panel.append(button("Play", action, True))
+            zenova_grid.attach(panel, index, 0, 1, 1)
+        self.results.append(zenova_grid)
+
+        self.results.append(label("Linux Games", "subheading"))
+        self.results.append(label("Debian games available from your configured repositories. Only packages with an install candidate are shown.", "muted"))
+        games = [item for item in self.catalog if item.get("category") == "Linux Games"]
+        available = []
+        for item in games:
+            try:
+                if core.package_available(item["pkg"]):
+                    available.append(item)
+            except (OSError, RuntimeError):
+                continue
+        if available:
+            grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+            for index, item in enumerate(available):
+                grid.attach(self.app_card(item), index % 2, index // 2, 1, 1)
+            self.results.append(grid)
+        else:
+            self.results.append(label("No supported Linux games were found in the currently configured repositories.", "muted"))
+
+    def open_2048(self):
+        window = Gtk.Window(title="2048 · Zenova Games", transient_for=self.window)
+        window.set_default_size(410, 500)
+        outer = box(spacing=12)
+        outer.set_margin_top(18)
+        outer.set_margin_bottom(18)
+        outer.set_margin_start(18)
+        outer.set_margin_end(18)
+        outer.append(label("2048", "heading"))
+        score_label = label("Score · 0", "subheading")
+        outer.append(score_label)
+        status = label("Use the arrow keys to move the tiles.", "muted")
+        outer.append(status)
+        grid = Gtk.Grid(column_spacing=7, row_spacing=7)
+        grid.set_halign(Gtk.Align.CENTER)
+        outer.append(grid)
+        board = [0] * 16
+        cells = []
+        score = {"value": 0}
+        playing = {"value": True}
+
+        for row in range(4):
+            for column in range(4):
+                cell = Gtk.Button(label="")
+                cell.set_size_request(76, 76)
+                cell.set_focusable(False)
+                grid.attach(cell, column, row, 1, 1)
+                cells.append(cell)
+
+        def spawn():
+            empty = [index for index, value in enumerate(board) if not value]
+            if empty:
+                board[random.choice(empty)] = 4 if random.random() < 0.1 else 2
+
+        def render():
+            for index, value in enumerate(board):
+                cells[index].set_label(str(value) if value else "")
+            score_label.set_text("Score · " + str(score["value"]))
+
+        def merge(values):
+            packed = [value for value in values if value]
+            result = []
+            index = 0
+            while index < len(packed):
+                if index + 1 < len(packed) and packed[index] == packed[index + 1]:
+                    merged = packed[index] * 2
+                    result.append(merged)
+                    score["value"] += merged
+                    index += 2
+                else:
+                    result.append(packed[index])
+                    index += 1
+            return result + [0] * (4 - len(result))
+
+        def can_move():
+            if 0 in board:
+                return True
+            for row in range(4):
+                for column in range(4):
+                    value = board[row * 4 + column]
+                    if column < 3 and value == board[row * 4 + column + 1]:
+                        return True
+                    if row < 3 and value == board[(row + 1) * 4 + column]:
+                        return True
+            return False
+
+        def move(direction):
+            if not playing["value"]:
+                return True
+            old = board[:]
+            for line_index in range(4):
+                if direction in ("left", "right"):
+                    indices = [line_index * 4 + column for column in range(4)]
+                else:
+                    indices = [row * 4 + line_index for row in range(4)]
+                if direction in ("right", "down"):
+                    indices.reverse()
+                merged = merge([board[index] for index in indices])
+                for index, value in zip(indices, merged):
+                    board[index] = value
+            if board != old:
+                spawn()
+                render()
+                if 2048 in board:
+                    status.set_text("You reached 2048! Keep going or start a new game.")
+                if not can_move():
+                    playing["value"] = False
+                    status.set_text("Game over · Start a new game to play again.")
+            return True
+
+        def key_pressed(_controller, keyval, _keycode, _state):
+            directions = {Gdk.KEY_Left: "left", Gdk.KEY_Right: "right",
+                          Gdk.KEY_Up: "up", Gdk.KEY_Down: "down"}
+            direction = directions.get(keyval)
+            return move(direction) if direction else False
+
+        def new_game():
+            board[:] = [0] * 16
+            score["value"] = 0
+            playing["value"] = True
+            status.set_text("Use the arrow keys to move the tiles.")
+            spawn()
+            spawn()
+            render()
+
+        controls = box(False, 8)
+        controls.append(button("New game", new_game, True))
+        controls.append(label("Arrow keys · Combine equal tiles", "muted"))
+        outer.append(controls)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", key_pressed)
+        window.add_controller(keys)
+        window.set_child(outer)
+        new_game()
+        window.present()
+
+    def open_snake(self):
+        window = Gtk.Window(title="Snake · Zenova Games", transient_for=self.window)
+        window.set_default_size(470, 520)
+        outer = box(spacing=10)
+        outer.set_margin_top(16)
+        outer.set_margin_bottom(16)
+        outer.set_margin_start(16)
+        outer.set_margin_end(16)
+        outer.append(label("Snake", "heading"))
+        score_label = label("Score · 0", "subheading")
+        outer.append(score_label)
+        status = label("Use the arrow keys. Collect ◆ and avoid the edges and your tail.", "muted")
+        outer.append(status)
+        size = 16
+        grid = Gtk.Grid(column_spacing=1, row_spacing=1)
+        grid.set_halign(Gtk.Align.CENTER)
+        cells = {}
+        for y in range(size):
+            for x in range(size):
+                cell = Gtk.Label(label=" ")
+                cell.set_size_request(22, 22)
+                cells[(x, y)] = cell
+                grid.attach(cell, x, y, 1, 1)
+        outer.append(grid)
+        state = {"snake": [], "food": (10, 8), "direction": (1, 0),
+                 "next": (1, 0), "score": 0, "playing": True, "timer": 0}
+
+        def place_food():
+            empty = [(x, y) for y in range(size) for x in range(size)
+                     if (x, y) not in state["snake"]]
+            state["food"] = random.choice(empty) if empty else None
+
+        def render():
+            snake = set(state["snake"])
+            for position, cell in cells.items():
+                cell.set_text("●" if position in snake else "◆" if position == state["food"] else " ")
+            score_label.set_text("Score · " + str(state["score"]))
+
+        def tick():
+            if not state["playing"]:
+                state["timer"] = 0
+                return GLib.SOURCE_REMOVE
+            state["direction"] = state["next"]
+            head = state["snake"][0]
+            new_head = (head[0] + state["direction"][0], head[1] + state["direction"][1])
+            growing = new_head == state["food"]
+            body = state["snake"] if growing else state["snake"][:-1]
+            if (new_head[0] < 0 or new_head[0] >= size or new_head[1] < 0 or new_head[1] >= size
+                    or new_head in body):
+                state["playing"] = False
+                status.set_text("Game over · Your score was " + str(state["score"]) + ". Start a new game.")
+                state["timer"] = 0
+                return GLib.SOURCE_REMOVE
+            state["snake"].insert(0, new_head)
+            if growing:
+                state["score"] += 1
+                place_food()
+            else:
+                state["snake"].pop()
+            render()
+            return GLib.SOURCE_CONTINUE
+
+        def key_pressed(_controller, keyval, _keycode, _state_value):
+            directions = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0),
+                          Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+            chosen = directions.get(keyval)
+            if chosen and chosen != (-state["direction"][0], -state["direction"][1]):
+                state["next"] = chosen
+                return True
+            return False
+
+        def new_game():
+            state["snake"] = [(5, 8), (4, 8), (3, 8)]
+            state["direction"] = (1, 0)
+            state["next"] = (1, 0)
+            state["score"] = 0
+            state["playing"] = True
+            place_food()
+            status.set_text("Use the arrow keys. Collect ◆ and avoid the edges and your tail.")
+            render()
+            if not state["timer"]:
+                state["timer"] = GLib.timeout_add(150, tick)
+
+        controls = box(False, 8)
+        controls.append(button("New game", new_game, True))
+        controls.append(label("Arrow keys · Collect food", "muted"))
+        outer.append(controls)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", key_pressed)
+        window.add_controller(keys)
+        window.set_child(outer)
+        window.connect("close-request", lambda *_: (GLib.source_remove(state["timer"]) if state["timer"] else None, False)[1])
+        new_game()
+        window.present()
+
     def app_card(self, item):
         tile = Gtk.Button()
         tile.add_css_class("card")
@@ -302,8 +553,9 @@ class Store(Product):
         panel = card()
         pkg = item["pkg"]
         version = self.installed.get(pkg)
-        if not version and pkg.startswith("zenova-app-") and "zenova-system" in self.installed:
-            version = "OS built-in"
+        if not version and pkg.startswith("zenova-app-"):
+            bundled = core.bundled_app_version(pkg)
+            version = ("OS built-in · " + bundled) if bundled else ""
         update = self.updates.get(pkg)
         if not version and update and update.get("members"):
             version = update["installed"]

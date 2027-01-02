@@ -145,15 +145,29 @@ def catalog():
     return json.loads(path.read_text())
 
 
+def package_available(pkg):
+    if not PACKAGE.fullmatch(pkg):
+        return False
+    result = subprocess.run(["apt-cache", "show", "--no-all-versions", pkg],
+                            capture_output=True, text=True, timeout=30, check=False)
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def bundled_app_version(pkg):
+    return zenova_updates.bundled_app_versions().get(pkg, "")
+
+
 def available_updates(installed_versions):
     result = updates()
     error, releases = "", {}
     try:
         releases = zenova_updates.app_releases()
+        bundled = zenova_updates.bundled_app_versions()
         for pkg, release in releases.items():
-            current = installed_versions.get(pkg)
-            if not current or is_newer_version(release["version"], current):
-                result[pkg] = dict(release, kind="zenova-app", installed=current or "OS built-in")
+            current = installed_versions.get(pkg) or bundled.get(pkg)
+            # An app absent from both dpkg and the bundled OS manifest is not installed.
+            if current and is_newer_version(release["version"], current):
+                result[pkg] = dict(release, kind="zenova-app", installed=current)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         error = "The signed Zenova app feed could not be checked: " + str(exc)
     return result, error, releases
