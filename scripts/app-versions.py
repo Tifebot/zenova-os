@@ -21,7 +21,8 @@ versions = {}
 notes = {}
 excluded = set()
 for app, spec in specs.items():
-    paths = (["apps/zenova-" + app] if spec.get("native") else [])
+    # zenova-ui is compiled into the native apps, so its changes must raise their versions.
+    paths = (["apps/zenova-" + app, "apps/zenova-ui"] if spec.get("native") else [])
     paths += [lib + name for name in spec.get("lib", [])]
     paths += [share + name for name in spec.get("share", [])]
     paths += [share + "app-packages.json", share + "make-app-debs.py", "scripts/build-files.sh"]
@@ -33,7 +34,8 @@ for app, spec in specs.items():
     excluded.update(p for p in paths if p.startswith(prefix) and p not in
                     (share + "app-packages.json", share + "make-app-debs.py"))
 # Keep the old monolithic release upgradeable. Its version was a workflow run number.
-system_paths = [prefix, *[":(exclude)" + p for p in sorted(excluded)]]
+# The system package carries a built-in copy of every app, so app changes raise it too.
+system_paths = [prefix, "apps", *[":(exclude)" + p for p in sorted(excluded)]]
 versions["system"] = "0.1." + str(1000000 + count(system_paths))
 out = root / share / "app-versions.json"
 out.write_text(json.dumps(versions, indent=2, sort_keys=True) + "\n")
