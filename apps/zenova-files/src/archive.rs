@@ -110,7 +110,7 @@ pub fn open(parent: &gtk::ApplicationWindow, file: &gio::File) {
             .build();
         row.append(&label);
         let size = gtk::Label::builder()
-            .label(&glib::format_size(*size))
+            .label(glib::format_size(*size))
             .css_classes(["za-muted"])
             .build();
         row.append(&size);
