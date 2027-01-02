@@ -56,6 +56,21 @@ window.product { background: #14171d; color: #e2e4ed; }
 .product.light .nav.active { color: white; }
 .product:not(.light) button:not(.nav):not(.primary) { background: #272b35; color: #e4e6ee; border: 1px solid #3c4150; border-radius: 99px; padding: 6px 14px; }
 .product:not(.light) entry { background: #1d2028; color: #e4e6ee; }
+.product button { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+.product button:hover { border-color: #8ab4ff; box-shadow: 0 2px 9px alpha(#1d4ed8, 0.12); }
+.product button:active { box-shadow: inset 0 1px 3px alpha(#000000, 0.18); }
+.product button:disabled { opacity: 0.55; }
+.product button.card { transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.product button.card:hover { border-color: #8ab4ff; box-shadow: 0 5px 18px alpha(#1d4ed8, 0.14); }
+.product button.card:active { box-shadow: inset 0 1px 4px alpha(#000000, 0.16); }
+.product .nav { transition: background-color 150ms ease, color 150ms ease; }
+.product .nav:hover { background: alpha(#0a84ff, 0.09); }
+.product.light button:not(.nav) { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+.product.light button:not(.nav):hover { border-color: #a8c7fa; box-shadow: 0 2px 10px alpha(#1d4ed8, 0.10); }
+.product.light button.primary:hover { background: #0068d8; }
+.product.light button.primary:active { background: #0057b8; }
+.product entry { transition: border-color 150ms ease, box-shadow 150ms ease; }
+.product entry:focus { border-color: #0a84ff; box-shadow: 0 0 0 3px alpha(#0a84ff, 0.15); }
 """
 
 
