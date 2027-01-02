@@ -482,7 +482,7 @@ class Store(Product):
         controls.append(button("New game", new_game, True))
         controls.append(label("Arrow keys · Collect food", "muted"))
         outer.append(controls)
-        keys = Gtk.EventControllerKey()
+        keys = Gtk.EventControllerKey.new()
         keys.connect("key-pressed", key_pressed)
         window.add_controller(keys)
         window.set_child(outer)
