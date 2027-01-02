@@ -52,12 +52,21 @@ for app, spec in specs.items():
     # see a version downgrade. Only app-specific changes after the baseline count.
     version_count = commits(legacy_app_paths(app, spec), BASELINE) + commits_since(current_paths)
     versions[app] = "0.1." + str(max(1, version_count))
-    note_paths = [p for p in current_paths
-                  if p not in (share + "make-app-debs.py", "scripts/app-versions.py")]
-    log = subprocess.run(
-        ["git", "log", "-8", "--no-merges", "--format=%cs%x09%s", "--", *note_paths],
-        cwd=root, check=True, capture_output=True, text=True
-    ).stdout.splitlines()
+    # Shared design files and commits touching several apps are not this app's patch notes.
+    own = [p for p in current_paths if p not in (share + "make-app-debs.py", "scripts/app-versions.py",
+                                                 "apps/zenova-ui", lib + "product_ui.py")]
+    others = [p for other, o in specs.items() if other != app
+              for p in (["apps/zenova-" + other] if o.get("native") else [])
+              + [lib + n for n in o.get("lib", []) if n != "product_ui.py" and lib + n not in own]]
+
+    def history(paths):
+        return subprocess.run(
+            ["git", "log", "--no-merges", "--format=%H%x09%cs%x09%s", BASELINE + "..HEAD", "--", *paths],
+            cwd=root, check=True, capture_output=True, text=True).stdout.splitlines()
+
+    shared = {line.split("\t")[0] for line in history(others)} if others else set()
+    log = [line.split("\t", 1)[1] for line in history(own) if own and line.split("\t")[0] not in shared][:8]
+    log = log or ["No changes specific to this app in this version"]
     notes["zenova-app-" + app] = {"version": versions[app], "changes": log}
     # Match the previous system-version exclusions exactly at the baseline.
     excluded.update(

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Program
+Comment=Open a Windows program with Wine
+Exec=python3 /usr/lib/zenova/windows_run.py %f
+Icon=application-x-executable
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-ms-ne-executable;

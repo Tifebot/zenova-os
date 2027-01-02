@@ -1,4 +1,9 @@
 [Default Applications]
+application/x-ms-dos-executable=org.zenova.WindowsRunner.desktop
+application/x-msdownload=org.zenova.WindowsRunner.desktop
+application/vnd.microsoft.portable-executable=org.zenova.WindowsRunner.desktop
+application/x-msi=org.zenova.WindowsRunner.desktop
+application/x-ms-ne-executable=org.zenova.WindowsRunner.desktop
 inode/directory=org.zenova.Files.desktop
 application/zip=org.zenova.Files.desktop
 application/x-zip=org.zenova.Files.desktop

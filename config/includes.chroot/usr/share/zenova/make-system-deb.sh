@@ -47,6 +47,7 @@ for p in \
   usr/share/applications/org.zenova.Notes.desktop \
   usr/share/applications/org.zenova.Photos.desktop \
   usr/share/applications/org.zenova.Store.desktop \
+  usr/share/applications/org.zenova.WindowsRunner.desktop \
   etc/default/grub.d/20-zenova-splash.cfg \
   usr/share/gnome-shell/extensions/zenova-lock@zenova \
   usr/share/gnome-shell/extensions/zenova-control@zenova \

@@ -24,11 +24,10 @@ def download_bytes(url, limit):
 
 
 def bundled_app_versions():
-    """Return app versions shipped by the OS or the installed Store package."""
-    candidates = (
-        Path("/opt/zenova/apps/store/share/app-versions.json"),
-        Path(__file__).resolve().parents[2] / "share/zenova/app-versions.json",
-    )
+    """Return the app versions built into the installed OS."""
+    # Only the OS image's manifest says what is built in. The Store component carries a newer
+    # list that describes the latest releases, not what this computer has.
+    candidates = (Path("/usr/share/zenova/app-versions.json"),)
     for path in candidates:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

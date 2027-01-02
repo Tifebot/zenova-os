@@ -1,14 +1,19 @@
 #!/usr/bin/python3
 """Zenova Store with compact app cards and package details."""
+import shutil
+import subprocess
 import sys
 import store_core as core
 from product_ui import Product, Gtk, Gio, GLib, box, card, label, button, clear, background, choose_file
 
 
+WINDOWS_RUN = "/usr/lib/zenova/windows_run.py"
+
+
 class Store(Product):
     def __init__(self):
         super().__init__("Store", "store-logo.png",
-                         ["Discover", "Create", "Work", "Develop", "Games", "Updates"])
+                         ["Discover", "Create", "Work", "Develop", "Games", "Windows", "Updates"])
         self.catalog = core.catalog()
         self.installed = {}
         self.updates = {}
@@ -23,6 +28,7 @@ class Store(Product):
         self.detail_generation = 0
         self.busy = False
         self.checking_updates = False
+        self.available_games = None
         self.search_generation = 0
         self.search_results = []
         self.status = "Loading package information…"
@@ -43,13 +49,21 @@ class Store(Product):
         def work():
             installed = core.installed()
             updates, feed_error, releases = core.available_updates(installed)
-            return installed, updates, feed_error, releases
+            games = set()
+            for item in self.catalog:
+                if item.get("category") == "Linux Games":
+                    try:
+                        if core.package_available(item["pkg"]):
+                            games.add(item["pkg"])
+                    except (OSError, RuntimeError, subprocess.SubprocessError):
+                        pass
+            return installed, updates, feed_error, releases, games
         def done(value, error):
             self.checking_updates = False
             if error:
                 self.status = error
             else:
-                self.installed, self.updates, feed_error, self.releases = value
+                self.installed, self.updates, feed_error, self.releases, self.available_games = value
                 self.selected_updates.intersection_update(self.updates)
                 self.status = feed_error or "Application update information is current."
             if self.window:
@@ -73,6 +87,7 @@ class Store(Product):
             "Develop": "Developer tools for building and shipping software.",
             "Games": "Explore games available for Zenova and Debian.",
             "Updates": "Keep your Zenova apps secure and up to date.",
+            "Windows": "Run Windows programs with Wine. Many work, some do not.",
         }
         self.heading(name, descriptions.get(name, "Explore applications for Zenova."))
         search = Gtk.SearchEntry(placeholder_text="Search apps and packages")
@@ -105,6 +120,9 @@ class Store(Product):
         query = self.query.casefold()
         if self.page_name == "Updates" and not query:
             self.render_updates()
+            return
+        if self.page_name == "Windows" and not query:
+            self.render_windows()
             return
         if self.page_name == "Games":
             self.render_games(query)
@@ -263,19 +281,61 @@ class Store(Product):
         background(work, done)
 
 
+    def render_windows(self):
+        ready = shutil.which("wine") is not None
+        setup = card()
+        setup.append(label("Windows support is installed" if ready else "Set up Windows support", "subheading"))
+        setup.append(label("Download a program’s .exe or .msi from its maker, then double-click it in Files. "
+                           "Wine is not a sandbox: only open programs you trust.", "muted"))
+        actions = box(False, 8)
+        if ready:
+            actions.append(button("Open a Windows program…", lambda: self.spawn(["python3", WINDOWS_RUN])))
+            actions.append(button("Uninstall Windows programs", lambda: self.spawn(["wine", "uninstaller"])))
+        else:
+            actions.append(button("Install Wine (large download)", self.install_wine, True))
+        setup.append(actions)
+        self.results.append(setup)
+        for name, about, url in (("Notepad++", "Text editor", "https://notepad-plus-plus.org/downloads/"),
+                                 ("7-Zip", "Archive tool", "https://www.7-zip.org/download.html"),
+                                 ("IrfanView", "Image viewer", "https://www.irfanview.com/")):
+            panel = card()
+            panel.append(label(name, "subheading"))
+            panel.append(label(about + " · Untested on Zenova", "muted"))
+            site = button("Get from official site", lambda u=url: Gio.AppInfo.launch_default_for_uri(u, None))
+            site.set_halign(Gtk.Align.START)
+            panel.append(site)
+            self.results.append(panel)
+
+    def spawn(self, command):
+        try:
+            subprocess.Popen(command, start_new_session=True)
+        except OSError as error:
+            self.message(str(error))
+
+    def install_wine(self):
+        self.message("Installing Wine. This can take a while; keep the Store open.")
+
+        def work():
+            done = subprocess.run(["pkexec", "/bin/sh", "/usr/lib/zenova/windows-setup.sh"],
+                                  capture_output=True, text=True, timeout=3600, check=False)
+            if done.returncode:
+                raise RuntimeError("Wine was not installed. Check your internet connection and try again.")
+
+        def done(_value, error):
+            self.message(str(error) if error else "Windows support is ready.")
+            self.show_page("Windows")
+        background(work, done)
+
     def render_games(self, query=""):
         query = query.casefold()
         self.results.append(label("Linux Games", "subheading"))
         self.results.append(label("Debian games available from your configured repositories. Only packages with an install candidate are shown.", "muted"))
         games = [item for item in self.catalog if item.get("category") == "Linux Games"
                  and (not query or query in (item["name"] + " " + item["subtitle"]).casefold())]
-        available = []
-        for item in games:
-            try:
-                if core.package_available(item["pkg"]):
-                    available.append(item)
-            except (OSError, RuntimeError):
-                continue
+        if self.available_games is None:
+            self.results.append(label("Checking which games are available…", "muted"))
+            return
+        available = [item for item in games if item["pkg"] in self.available_games]
         if available:
             grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
             for index, item in enumerate(available):
