@@ -84,7 +84,7 @@ for bin in $apps; do
 done
 
 mkdir "$w/DEBIAN"
-printf 'Package: zenova-system\nVersion: %s\nArchitecture: all\nMaintainer: Zenova OS <noreply@github.com>\nDepends: python3, python3-gi, gir1.2-gtk-4.0, gpgv, libgtk-4-1, libwebkitgtk-6.0-4, gvfs-backends, mpv, restic, python3-dateutil, python3-icalendar, libnotify-bin, libsecret-tools, util-linux\nReplaces: zenova-dock-performance\nDescription: Zenova OS desktop, dock, widgets, Settings, branding and native apps\n' "$v" > "$w/DEBIAN/control"
+printf 'Package: zenova-system\nVersion: %s\nArchitecture: all\nMaintainer: Zenova OS <noreply@github.com>\nDepends: python3, python3-gi, gir1.2-gtk-4.0, gpgv, libgtk-4-1, libwebkitgtk-6.0-4, gvfs-backends, libarchive-tools, mpv, restic, python3-dateutil, python3-icalendar, libnotify-bin, libsecret-tools, util-linux\nReplaces: zenova-dock-performance\nDescription: Zenova OS desktop, dock, widgets, Settings, branding and native apps\n' "$v" > "$w/DEBIAN/control"
 printf '#!/bin/sh\nset -e\nsh /usr/share/zenova/brand.sh\ndconf update || true\nupdate-initramfs -u || true\nupdate-grub || true\n' > "$w/DEBIAN/postinst"
 chmod 755 "$w" "$w/DEBIAN" "$w/DEBIAN/postinst"
 chmod 644 "$w/DEBIAN/control"

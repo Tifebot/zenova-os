@@ -107,36 +107,60 @@ class Store(Product):
             self.results.append(label("No matching applications.", "muted"))
 
     def render_updates(self):
-        self.results.append(label(f"{len(self.updates)} available application update(s)", "subheading"))
+        def update_only(pkg):
+            self.selected_updates = {pkg}
+            self.install_selected_updates()
+
+        def update_all():
+            self.selected_updates = set(self.updates)
+            self.install_selected_updates()
+
         actions = box(False, 8)
-        self.update_action_button = button("Update", self.install_selected_updates, True)
+        actions.append(button("Open Update Manager", lambda: self.launch("zenova-update-manager.desktop")))
+        self.update_action_button = button("Update selected", self.install_selected_updates)
         self.download_action_button = button("Download selected", self.download_selected_updates)
         actions.append(self.update_action_button)
         actions.append(self.download_action_button)
         actions.append(button("Check again", self.refresh_packages))
+        if self.updates:
+            actions.append(button("Update All", update_all, True))
         self.results.append(actions)
+        self.results.append(label(f"{len(self.updates)} package update(s)", "subheading"))
         self.update_checks = {}
-        if not self.updates:
-            self.results.append(label("No application updates are currently available.", "muted"))
         for pkg, update in sorted(self.updates.items(), key=lambda pair: pair[1].get("name", pair[0]).casefold()):
-            item = next((i for i in self.catalog if i["pkg"] == pkg), None)
-            if not item:
-                item = dict(name=update.get("name", pkg), pkg=pkg, category="Package",
-                            subtitle="Application update", icon="package-x-generic-symbolic")
+            item = next((i for i in self.catalog if i["pkg"] == pkg), None) or dict(
+                name=update.get("name", pkg), pkg=pkg, category="Package",
+                subtitle="Application update", icon="package-x-generic-symbolic")
             panel = card()
-            row = box(False, 10)
-            check = Gtk.CheckButton()
-            check.set_active(pkg in self.selected_updates)
+            row = box(False, 12)
+            check = Gtk.CheckButton(active=pkg in self.selected_updates, valign=Gtk.Align.CENTER)
             check.connect("toggled", lambda control, key=pkg: self.toggle_update(key, control.get_active()))
             self.update_checks[pkg] = check
             row.append(check)
-            details = box(spacing=3)
+            row.append(Gtk.Image(icon_name=item["icon"], pixel_size=32))
+            details = box(spacing=2)
             details.set_hexpand(True)
             details.append(label(update.get("name", item["name"]), "subheading"))
             details.append(label(f'{update["installed"]}  →  {update["version"]}', "muted"))
+            details.append(label(item["subtitle"], "muted"))
             row.append(details)
             row.append(button("Details", lambda selected=item: self.open_detail(selected)))
+            row.append(button("Update", lambda key=pkg: update_only(key), True))
             panel.append(row)
+            self.results.append(panel)
+        current = [i for i in self.catalog if i["pkg"].startswith("zenova-app-")
+                   and i["pkg"] in self.installed and i["pkg"] not in self.updates]
+        if current:
+            panel = card()
+            panel.append(label("Up to Date", "subheading"))
+            for item in current:
+                row = box(False, 10)
+                row.append(Gtk.Image(icon_name=item["icon"], pixel_size=24))
+                name = label(f'{item["name"]}  ·  Version {self.installed[item["pkg"]]}')
+                name.set_hexpand(True)
+                row.append(name)
+                row.append(label("Current", "muted"))
+                panel.append(row)
             self.results.append(panel)
         self.results.append(label(self.status, "muted"))
         self.update_selection_changed()

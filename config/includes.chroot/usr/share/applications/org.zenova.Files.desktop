@@ -6,4 +6,4 @@ Exec=zenova-files %U
 Icon=system-file-manager
 Categories=System;FileManager;
 StartupNotify=true
-MimeType=inode/directory;application/zip;application/x-zip;application/x-zip-compressed;multipart/x-zip;
+MimeType=inode/directory;application/zip;application/x-zip;application/x-zip-compressed;multipart/x-zip;application/x-tar;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-bzip-compressed-tar;application/x-zstd-compressed-tar;application/x-7z-compressed;application/vnd.rar;application/x-rar;

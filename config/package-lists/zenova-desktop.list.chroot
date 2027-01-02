@@ -34,6 +34,7 @@ adwaita-icon-theme
 libgtk-3-bin
 git
 unzip
+libarchive-tools
 dconf-cli
 libglib2.0-bin
 rsync

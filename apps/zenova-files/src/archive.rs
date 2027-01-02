@@ -1,38 +1,13 @@
-//! Zenova's built-in ZIP archive viewer and extractor.
+//! Zenova's built-in archive viewer and extractor (ZIP, TAR, 7z, RAR) using bsdtar.
+//! bsdtar refuses paths that escape the destination; -k keeps existing files.
 use gtk::{gio, glib, prelude::*};
+
+pub fn supported(path: &std::path::Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    [".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar.zst", ".7z", ".rar"]
+        .iter().any(|end| name.ends_with(end))
+}
 use std::{path::PathBuf, process::Command};
-
-const INSPECT: &str = r#"
-import stat, sys, zipfile
-try:
-    with zipfile.ZipFile(sys.argv[1]) as archive:
-        for item in archive.infolist():
-            name = item.filename.replace("\\", "/")
-            if name.startswith("/") or any(part == ".." for part in name.split("/")):
-                raise SystemExit("Unsafe path in archive: " + item.filename)
-            if stat.S_ISLNK(item.external_attr >> 16):
-                raise SystemExit("Symbolic links are not extracted: " + item.filename)
-            print(str(item.file_size) + "\t" + item.filename)
-except (OSError, zipfile.BadZipFile) as error:
-    raise SystemExit(str(error))
-"#;
-
-const EXTRACT: &str = r#"
-import os, stat, sys, zipfile
-source, destination = sys.argv[1], sys.argv[2]
-os.makedirs(destination, exist_ok=True)
-try:
-    with zipfile.ZipFile(source) as archive:
-        for item in archive.infolist():
-            name = item.filename.replace("\\", "/")
-            if name.startswith("/") or any(part == ".." for part in name.split("/")):
-                raise SystemExit("Unsafe path in archive: " + item.filename)
-            if stat.S_ISLNK(item.external_attr >> 16):
-                raise SystemExit("Symbolic links are not extracted: " + item.filename)
-        archive.extractall(destination)
-except (OSError, zipfile.BadZipFile) as error:
-    raise SystemExit(str(error))
-"#;
 
 fn alert(parent: &gtk::ApplicationWindow, message: &str) {
     gtk::AlertDialog::builder().message(message).build().show(Some(parent));
@@ -40,13 +15,10 @@ fn alert(parent: &gtk::ApplicationWindow, message: &str) {
 
 pub fn open(parent: &gtk::ApplicationWindow, file: &gio::File) {
     let Some(path) = file.path() else {
-        alert(parent, "This ZIP archive must be available as a local file.");
+        alert(parent, "This archive must be available as a local file.");
         return;
     };
-    let inspected = Command::new("python3")
-        .arg("-c").arg(INSPECT)
-        .arg(&path)
-        .output();
+    let inspected = Command::new("bsdtar").arg("-tvf").arg(&path).env("LC_ALL", "C.UTF-8").output();
     let output = match inspected {
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
         Ok(output) => {
@@ -61,11 +33,21 @@ pub fn open(parent: &gtk::ApplicationWindow, file: &gio::File) {
     };
 
     let entries: Vec<(u64, String)> = output.lines().filter_map(|line| {
-        let (size, name) = line.split_once('\t')?;
-        Some((size.parse().ok()?, name.to_string()))
+        // permissions links owner group size month day time name
+        let mut rest = line;
+        let mut size = 0;
+        for column in 0..8 {
+            rest = rest.trim_start();
+            let end = rest.find(char::is_whitespace)?;
+            if column == 4 {
+                size = rest[..end].parse().ok()?;
+            }
+            rest = &rest[end..];
+        }
+        Some((size, rest.trim_start().to_string()))
     }).collect();
     let total: u64 = entries.iter().map(|entry| entry.0).sum();
-    let title = path.file_name().and_then(|name| name.to_str()).unwrap_or("ZIP Archive");
+    let title = path.file_name().and_then(|name| name.to_str()).unwrap_or("Archive");
     let window = gtk::Window::builder()
         .title(title)
         .transient_for(parent)
@@ -155,11 +137,8 @@ pub fn open(parent: &gtk::ApplicationWindow, file: &gio::File) {
                 alert(&owner_for_result, "The selected destination is not a local folder.");
                 return;
             };
-            let result = Command::new("python3")
-                .arg("-c").arg(EXTRACT)
-                .arg(&source)
-                .arg(&destination)
-                .output();
+            let result = Command::new("bsdtar").arg("-xkf").arg(&source).arg("-C").arg(&destination)
+                .env("LC_ALL", "C.UTF-8").output();
             match result {
                 Ok(output) if output.status.success() => {
                     alert(&owner_for_result, &format!("Archive extracted to {}.", destination.display()));

@@ -264,9 +264,7 @@ impl App {
         let Some(file) = file_of(info) else { return };
         if info.file_type() == gio::FileType::Directory {
             self.go(&file);
-        } else if file.path().as_deref().is_some_and(|path| {
-            path.extension().is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("zip"))
-        }) {
+        } else if file.path().as_deref().is_some_and(archive::supported) {
             archive::open(&self.window, &file);
         } else if let Err(e) = gio::AppInfo::launch_default_for_uri(&file.uri(), gio::AppLaunchContext::NONE) {
             self.error(e.message());

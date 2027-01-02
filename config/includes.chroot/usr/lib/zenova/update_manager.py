@@ -12,7 +12,7 @@ import urllib.request
 
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from package_routes import application_packages, parse_upgrade_lines, pinned_specs, route
 
@@ -109,7 +109,7 @@ class ZenovaUpdater(Gtk.Application):
         root.set_margin_top(22); root.set_margin_bottom(22)
         root.set_margin_start(24); root.set_margin_end(24)
 
-        heading = Gtk.Label(label="System Update")
+        heading = Gtk.Label(label="Software Update")
         heading.add_css_class("title-1"); heading.set_xalign(0)
         root.append(heading)
         intro = Gtk.Label(label="Update Zenova OS, security patches and system components. Application updates are available in Zenova Store → Updates.")
@@ -128,6 +128,15 @@ class ZenovaUpdater(Gtk.Application):
         root.append(self.progress)
 
         split = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        provider = Gtk.CssProvider()
+        provider.load_from_data(b""".up-card { border: 1px solid alpha(currentColor, 0.18); border-radius: 16px; padding: 14px;
+          background: alpha(currentColor, 0.04); }
+        .up-pill { border-radius: 99px; padding: 4px 16px; }
+        .up-card list { background: transparent; }
+        .up-card list row { border-radius: 12px; margin: 3px 0; border: 1px solid alpha(currentColor, 0.15); }
+        .up-card list row:selected { background: #3d6fe8; color: #ffffff; }
+        .up-card textview, .up-card textview text { background: transparent; }""")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, 800)
         split.set_wide_handle(True)
         split.set_vexpand(True)
 
@@ -173,6 +182,9 @@ class ZenovaUpdater(Gtk.Application):
         self.technical_button.connect("clicked", lambda *_: self.set_details(self.technical))
         right.append(self.technical_button)
 
+        for panel in (left, right):
+            panel.add_css_class("up-card")
+        right.set_margin_start(6); left.set_margin_end(6)
         split.set_start_child(left); split.set_end_child(right)
         split.set_resize_start_child(True); split.set_shrink_start_child(False)
         root.append(split)
@@ -197,6 +209,10 @@ class ZenovaUpdater(Gtk.Application):
         self.install_button.set_sensitive(False)
         self.install_button.connect("clicked", self.install_selected)
         controls.append(self.install_button)
+        for control in (self.check_button, self.refresh_button, self.select_all_button,
+                        self.select_none_button, self.install_button):
+            control.add_css_class("up-pill")
+        controls.add_css_class("up-card")
         root.append(controls)
 
         note = Gtk.Label(label="Updates are installed only after you approve them. Administrator authentication may be required. Updates that would remove packages are blocked.")

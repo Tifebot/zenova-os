@@ -54,6 +54,8 @@ window.product { background: #14171d; color: #e2e4ed; }
 .product.light .card { background: white; color: #191b23; border-color: #d8d8dc; }
 .product.light .muted, .product.light .kicker, .product.light .nav { color: #424654; }
 .product.light .nav.active { color: white; }
+.product:not(.light) button:not(.nav):not(.primary) { background: #272b35; color: #e4e6ee; border: 1px solid #3c4150; border-radius: 99px; padding: 6px 14px; }
+.product:not(.light) entry { background: #1d2028; color: #e4e6ee; }
 """
 
 
@@ -107,7 +109,7 @@ class Product(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.iface = Gio.Settings.new("org.gnome.desktop.interface")
         def theme(*_):
-            if self.iface.get_string("color-scheme") == "prefer-light":
+            if self.iface.get_string("color-scheme") != "prefer-dark":
                 self.window.add_css_class("light")
             else:
                 self.window.remove_css_class("light")
