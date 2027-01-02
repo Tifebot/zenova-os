@@ -36,6 +36,11 @@ class StoreTests(unittest.TestCase):
             desktop.optionxform = str
             desktop.read(CHROOT / "usr/share/applications" / name)
             self.assertIn(mime, desktop["Desktop Entry"]["MimeType"].split(";"))
+        self.assertEqual(config["Default Applications"]["application/zip"], "org.zenova.Files.desktop")
+        files_desktop = configparser.ConfigParser(interpolation=None)
+        files_desktop.optionxform = str
+        files_desktop.read(CHROOT / "usr/share/applications/org.zenova.Files.desktop")
+        self.assertIn("application/zip", files_desktop["Desktop Entry"]["MimeType"].split(";"))
         for item in store_core.catalog():
             if item.get("desktop"):
                 self.assertTrue((CHROOT / "usr/share/applications" / item["desktop"]).is_file())
