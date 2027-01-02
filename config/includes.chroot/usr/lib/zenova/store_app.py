@@ -91,8 +91,8 @@ class Store(Product):
         if self.page_name == "Updates" and not query:
             self.render_updates()
             return
-        if self.page_name == "Play" and not query:
-            self.render_play()
+        if self.page_name == "Play":
+            self.render_play(query)
             return
         items = [i for i in self.catalog if
                  (query and query in (i["name"] + " " + i["subtitle"]).casefold()) or
@@ -240,24 +240,30 @@ class Store(Product):
         background(work, done)
 
 
-    def render_play(self):
-        self.results.append(label("Zenova Games", "subheading"))
-        self.results.append(label("Small games made for Zenova. Play instantly without installing extra packages.", "muted"))
-        zenova_grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
-        for index, (name, description, action) in enumerate((
+    def render_play(self, query=""):
+        query = query.casefold()
+        zenova_games = [
             ("2048", "Combine matching tiles and reach 2048.", self.open_2048),
             ("Snake", "Collect food, grow longer and avoid collisions.", self.open_snake),
-        )):
-            panel = card()
-            panel.append(label(name, "subheading"))
-            panel.append(label(description, "muted"))
-            panel.append(button("Play", action, True))
-            zenova_grid.attach(panel, index, 0, 1, 1)
-        self.results.append(zenova_grid)
+        ]
+        zenova_games = [game for game in zenova_games
+                        if not query or query in (game[0] + " " + game[1]).casefold()]
+        if zenova_games:
+            self.results.append(label("Zenova Games", "subheading"))
+            self.results.append(label("Small games made for Zenova. Play instantly without installing extra packages.", "muted"))
+            zenova_grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+            for index, (name, description, action) in enumerate(zenova_games):
+                panel = card()
+                panel.append(label(name, "subheading"))
+                panel.append(label(description, "muted"))
+                panel.append(button("Play", action, True))
+                zenova_grid.attach(panel, index, 0, 1, 1)
+            self.results.append(zenova_grid)
 
         self.results.append(label("Linux Games", "subheading"))
         self.results.append(label("Debian games available from your configured repositories. Only packages with an install candidate are shown.", "muted"))
-        games = [item for item in self.catalog if item.get("category") == "Linux Games"]
+        games = [item for item in self.catalog if item.get("category") == "Linux Games"
+                 and (not query or query in (item["name"] + " " + item["subtitle"]).casefold())]
         available = []
         for item in games:
             try:
@@ -382,7 +388,7 @@ class Store(Product):
         controls.append(button("New game", new_game, True))
         controls.append(label("Arrow keys · Combine equal tiles", "muted"))
         outer.append(controls)
-        keys = Gtk.EventControllerKey()
+        keys = Gtk.EventControllerKey.new()
         keys.connect("key-pressed", key_pressed)
         window.add_controller(keys)
         window.set_child(outer)
