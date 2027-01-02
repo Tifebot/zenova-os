@@ -40,6 +40,13 @@ class StoreTests(unittest.TestCase):
         catalog = store_core.catalog()
         self.assertFalse(any(item["name"] == "VLC" and item["category"] == "Play" for item in catalog))
         self.assertTrue(any(item["name"] == "SuperTuxKart" and item["category"] == "Linux Games" for item in catalog))
+        store_source = (CHROOT / "usr/lib/zenova/store_app.py").read_text()
+        self.assertNotIn("2048", store_source)
+        self.assertNotIn("open_snake", store_source)
+        self.assertNotIn("Open Update Manager", store_source)
+        self.assertIn('"Games"', store_source)
+        self.assertIn("Checking for updates", store_source)
+        self.assertIn("Gtk.Spinner()", store_source)
         files_desktop = configparser.ConfigParser(interpolation=None)
         files_desktop.optionxform = str
         files_desktop.read(CHROOT / "usr/share/applications/org.zenova.Files.desktop")
