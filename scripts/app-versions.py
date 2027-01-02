@@ -52,8 +52,10 @@ for app, spec in specs.items():
     # see a version downgrade. Only app-specific changes after the baseline count.
     version_count = commits(legacy_app_paths(app, spec), BASELINE) + commits_since(current_paths)
     versions[app] = "0.1." + str(max(1, version_count))
+    note_paths = [p for p in current_paths
+                  if p not in (share + "make-app-debs.py", "scripts/app-versions.py")]
     log = subprocess.run(
-        ["git", "log", "-8", "--no-merges", "--format=%cs%x09%s", "--", *current_paths],
+        ["git", "log", "-8", "--no-merges", "--format=%cs%x09%s", "--", *note_paths],
         cwd=root, check=True, capture_output=True, text=True
     ).stdout.splitlines()
     notes["zenova-app-" + app] = {"version": versions[app], "changes": log}
