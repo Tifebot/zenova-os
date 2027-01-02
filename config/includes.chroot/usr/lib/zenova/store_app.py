@@ -131,7 +131,9 @@ class Store(Product):
         self.download_action_button = button("Download selected", self.download_selected_updates)
         actions.append(self.update_action_button)
         actions.append(self.download_action_button)
-        actions.append(button("Check for Updates", lambda: self.refresh_packages(user_initiated=True), True))
+        check_button = button("Check for Updates", lambda: self.refresh_packages(user_initiated=True), True)
+        check_button.set_sensitive(not self.checking_updates)
+        actions.append(check_button)
         if self.checking_updates:
             progress = box(False, 10)
             spinner = Gtk.Spinner()
