@@ -1,6 +1,7 @@
 //! Zenova Files: Finder-style file manager in Rust + GTK 4.
 #[path = "../../zenova-ui/frame.rs"]
 mod frame;
+mod archive;
 use gtk::{gdk, gio, glib, pango, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -263,6 +264,10 @@ impl App {
         let Some(file) = file_of(info) else { return };
         if info.file_type() == gio::FileType::Directory {
             self.go(&file);
+        } else if file.path().as_deref().is_some_and(|path| {
+            path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("zip"))
+        }) {
+            archive::open(&self.window, &file);
         } else if let Err(e) = gio::AppInfo::launch_default_for_uri(&file.uri(), gio::AppLaunchContext::NONE) {
             self.error(e.message());
         }
