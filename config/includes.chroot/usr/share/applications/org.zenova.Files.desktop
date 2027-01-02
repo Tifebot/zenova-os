@@ -6,4 +6,4 @@ Exec=zenova-files %U
 Icon=system-file-manager
 Categories=System;FileManager;
 StartupNotify=true
-MimeType=inode/directory;
+MimeType=inode/directory;application/zip;application/x-zip;application/x-zip-compressed;multipart/x-zip;
