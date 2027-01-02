@@ -57,9 +57,11 @@ for app, spec in specs.items():
         cwd=root, check=True, capture_output=True, text=True
     ).stdout.splitlines()
     notes["zenova-app-" + app] = {"version": versions[app], "changes": log}
-    excluded.update(p for p in current_paths if p.startswith(prefix))
-    # Exclude historical app-owned paths from the system package's version count too.
-    excluded.update(p for p in legacy_app_paths(app, spec) if p.startswith(prefix))
+    # Match the previous system-version exclusions exactly at the baseline.
+    excluded.update(
+        p for p in legacy_app_paths(app, spec)
+        if p.startswith(prefix) and p not in (share + "app-packages.json", share + "make-app-debs.py")
+    )
 
 # Keep the system package's historical version as its baseline, then count only
 # system-owned files. Native app sources and app package metadata are not OS updates.
@@ -67,12 +69,10 @@ legacy_system_paths = [prefix, "apps", *[":(exclude)" + p for p in sorted(exclud
 system_paths = [
     prefix,
     ":(exclude,glob)apps/zenova-*",
-    ": (exclude)" + share + "app-packages.json",
+    ":(exclude)" + share + "app-packages.json",
     ":(exclude)" + share + "make-app-debs.py",
     *[":(exclude)" + p for p in sorted(excluded)],
 ]
-# Correct the literal pathspec above without relying on shell expansion.
-system_paths[2] = ":(exclude)" + share + "app-packages.json"
 versions["system"] = "0.1." + str(
     1000000 + commits(legacy_system_paths, BASELINE) + commits_since(system_paths)
 )
